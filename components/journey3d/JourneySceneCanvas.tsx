@@ -57,7 +57,7 @@ function SynchronizedJourneyRig({
 }) {
   const dampedProgressRef = useRef(0);
   const tractorWorldPosRef = useRef(
-    CORRIDOR_CURVE.getPointAt(getTruckSplineProgress(0))
+    CORRIDOR_CURVE.getPointAt(getTruckSplineProgress(0)),
   );
   const cargoBayWorldPosRef = useRef(new THREE.Vector3(-16.1, 0.72, -1.8));
   const driverHandsWorldPosRef = useRef(new THREE.Vector3(-16.9, 1.04, -0.55));
@@ -77,7 +77,7 @@ function SynchronizedJourneyRig({
       dampedProgressRef.current,
       progressRef.current,
       7.5,
-      dt
+      dt,
     );
 
     const aspect = state.size.width / Math.max(1, state.size.height);
@@ -87,7 +87,7 @@ function SynchronizedJourneyRig({
       tractorWorldPosRef.current,
       aspect,
       desiredPos.current,
-      desiredLook.current
+      desiredLook.current,
     );
 
     if (!initialized.current) {
@@ -102,38 +102,38 @@ function SynchronizedJourneyRig({
       state.camera.position.x,
       desiredPos.current.x,
       8.5,
-      dt
+      dt,
     );
     state.camera.position.y = THREE.MathUtils.damp(
       state.camera.position.y,
       desiredPos.current.y,
       8.5,
-      dt
+      dt,
     );
     state.camera.position.z = THREE.MathUtils.damp(
       state.camera.position.z,
       desiredPos.current.z,
       8.5,
-      dt
+      dt,
     );
 
     currentLook.current.x = THREE.MathUtils.damp(
       currentLook.current.x,
       desiredLook.current.x,
       8.5,
-      dt
+      dt,
     );
     currentLook.current.y = THREE.MathUtils.damp(
       currentLook.current.y,
       desiredLook.current.y,
       8.5,
-      dt
+      dt,
     );
     currentLook.current.z = THREE.MathUtils.damp(
       currentLook.current.z,
       desiredLook.current.z,
       8.5,
-      dt
+      dt,
     );
 
     state.camera.lookAt(currentLook.current);
@@ -194,8 +194,8 @@ export function JourneySceneCanvas({
     <div ref={containerRef} className="h-full w-full">
       <SceneErrorBoundary onError={onWebGLError}>
         <Canvas
-          shadows={isMobile ? false : "percentage"}
-          dpr={isMobile ? [1, 1.25] : [1, 1.5]}
+          shadows={isMobile ? false : true}
+          dpr={isMobile ? [1, 1.25] : [1, 1.35]}
           frameloop={isActive ? "always" : "never"}
           camera={{
             position: [-26, 4.2, -1],
@@ -208,10 +208,10 @@ export function JourneySceneCanvas({
             powerPreference: "high-performance",
           }}
         >
-          <color attach="background" args={["#090e0c"]} />
-          <fog attach="fog" args={["#0b120f", 42, 132]} />
+          <color attach="background" args={["#070b12"]} />
+          <fogExp2 attach="fog" args={["#0e1620", isMobile ? 0.015 : 0.0135]} />
 
-          <hemisphereLight args={["#b4ccbd", "#141d18", 1.05]} />
+          <hemisphereLight args={["#9ab0c7", "#11171b", 0.95]} />
           <directionalLight
             position={[14, 24, 18]}
             intensity={2.35}

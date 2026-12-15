@@ -196,41 +196,56 @@ export function createGroundPBRTextures(): PBRTextureSet {
   const rCtx = roughCanvas.getContext("2d")!;
   const bCtx = bumpCanvas.getContext("2d")!;
 
-  cCtx.fillStyle = "#0e1510";
+  cCtx.fillStyle = "#121714";
   cCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = "#efefef";
+  rCtx.fillStyle = "#e6e6e6";
   rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = "#808080";
   bCtx.fillRect(0, 0, size, size);
 
-  // Broad soil & moss patches
-  for (let i = 0; i < 65; i++) {
+  // Broad soil, crushed slate gravel & muted dry grass patches
+  for (let i = 0; i < 72; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 24 + rand() * 58;
-    const warmSoil = rand() > 0.65;
-    const grad = cCtx.createRadialGradient(px, py, 2, px, py, rad);
-    grad.addColorStop(
-      0,
-      warmSoil ? "rgba(28, 25, 19, 0.34)" : "rgba(18, 34, 23, 0.34)"
-    );
-    grad.addColorStop(1, "rgba(14, 21, 16, 0)");
+    const rad = 22 + rand() * 58;
+    const patchType = rand();
+    const grad = cCtx.createRadialGradient(px, py, 3, px, py, rad);
+    if (patchType < 0.38) {
+      grad.addColorStop(0, "rgba(14, 17, 15, 0.5)");
+      grad.addColorStop(1, "rgba(14, 17, 15, 0)");
+    } else if (patchType < 0.72) {
+      grad.addColorStop(0, "rgba(31, 37, 26, 0.42)");
+      grad.addColorStop(1, "rgba(31, 37, 26, 0)");
+    } else {
+      grad.addColorStop(0, "rgba(34, 39, 37, 0.36)");
+      grad.addColorStop(1, "rgba(34, 39, 37, 0)");
+    }
     cCtx.fillStyle = grad;
     cCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+
+    const rGrad = rCtx.createRadialGradient(px, py, 3, px, py, rad);
+    const rTone = patchType > 0.72 ? 195 : 235;
+    rGrad.addColorStop(0, `rgba(${rTone}, ${rTone}, ${rTone}, 0.45)`);
+    rGrad.addColorStop(1, "rgba(230, 230, 230, 0)");
+    rCtx.fillStyle = rGrad;
+    rCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
   }
 
-  // Fine organic blade/earth grain
-  for (let i = 0; i < 9000; i++) {
+  // Fine soil clods, crushed stone grit & dry blade grain
+  for (let i = 0; i < 16000; i++) {
     const x = Math.floor(rand() * size);
     const y = Math.floor(rand() * size);
     const v = rand();
-    const g = Math.floor(15 + v * 20);
-    cCtx.fillStyle = `rgb(${g - 3}, ${g + 4}, ${g - 1})`;
-    cCtx.fillRect(x, y, 2, 2);
+    const s = v > 0.86 ? 2 : 1;
+    const r = Math.floor(15 + v * 22);
+    const g = Math.floor(19 + v * 25);
+    const bl = Math.floor(16 + v * 19);
+    cCtx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
+    cCtx.fillRect(x, y, s, s);
 
-    const b = Math.floor(85 + v * 90);
+    const b = Math.floor(55 + v * 145);
     bCtx.fillStyle = `rgb(${b}, ${b}, ${b})`;
-    bCtx.fillRect(x, y, 2, 2);
+    bCtx.fillRect(x, y, s, s);
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);
@@ -360,21 +375,34 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Atmospheric late-night / post-dusk horizon dome gradient (eliminates harsh black void). */
+/** Atmospheric midnight-navy to misty-horizon sky dome gradient (eliminates harsh black void). */
 export function createNightSkyTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 256;
+  canvas.width = 128;
+  canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
+  const rand = mulberry32(9012);
 
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, "#040706"); // Zenith deep obsidian
-  grad.addColorStop(0.45, "#070d0b");
-  grad.addColorStop(0.76, "#0d1714"); // Atmospheric mist band
-  grad.addColorStop(0.92, "#14221b"); // Subtle horizon glow above hills
-  grad.addColorStop(1.0, "#080c0a");
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0.0, "#070b12"); // Zenith deep midnight navy
+  grad.addColorStop(0.42, "#0b111a");
+  grad.addColorStop(0.72, "#111922"); // Slate-charcoal mist band
+  grad.addColorStop(0.88, "#16202a"); // Muted misty horizon glow behind ridge
+  grad.addColorStop(1.0, "#0c1218");
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 256);
+  ctx.fillRect(0, 0, 128, 512);
+
+  // Faint upper-sky atmospheric stars (subtle, low contrast)
+  for (let i = 0; i < 42; i++) {
+    const sx = rand() * 128;
+    const sy = rand() * 230;
+    const alpha = 0.08 + rand() * 0.22;
+    const rad = rand() > 0.85 ? 1.2 : 0.7;
+    ctx.fillStyle = `rgba(210, 226, 244, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -423,11 +451,44 @@ export function createRoadLightPoolTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d")!;
 
   const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grad.addColorStop(0, "rgba(255, 236, 202, 0.25)");
-  grad.addColorStop(0.42, "rgba(255, 230, 192, 0.11)");
-  grad.addColorStop(0.78, "rgba(215, 236, 224, 0.03)");
+  grad.addColorStop(0, "rgba(255, 216, 168, 0.34)");
+  grad.addColorStop(0.38, "rgba(255, 212, 160, 0.16)");
+  grad.addColorStop(0.75, "rgba(219, 234, 254, 0.04)");
   grad.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Soft volumetric light-cone sprite texture for overhead highway streetlamps. */
+export function createLampHaloTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+
+  // Vertical cone fading from fixture (top y=0) down toward road (bottom y=128)
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 128);
+  vGrad.addColorStop(0.0, "rgba(255, 224, 180, 0.55)");
+  vGrad.addColorStop(0.22, "rgba(255, 216, 168, 0.24)");
+  vGrad.addColorStop(0.68, "rgba(255, 216, 168, 0.05)");
+  vGrad.addColorStop(1.0, "rgba(255, 216, 168, 0)");
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Soft lateral vignette so the cone edges never look hard
+  ctx.globalCompositeOperation = "destination-in";
+  const hGrad = ctx.createLinearGradient(0, 0, 128, 0);
+  hGrad.addColorStop(0.0, "rgba(255,255,255,0)");
+  hGrad.addColorStop(0.32, "rgba(255,255,255,0.75)");
+  hGrad.addColorStop(0.5, "rgba(255,255,255,1)");
+  hGrad.addColorStop(0.68, "rgba(255,255,255,0.75)");
+  hGrad.addColorStop(1.0, "rgba(255,255,255,0)");
+  ctx.fillStyle = hGrad;
   ctx.fillRect(0, 0, 128, 128);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -482,6 +543,88 @@ export function createHighwaySignTexture(
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** High-contrast PrixPack trailer-side branding decal for the opening hero frame. */
+export function createPrixPackTrailerDecalTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.clearRect(0, 0, 1024, 256);
+
+  // Subtle ambient emerald wash behind the wordmark
+  const glow = ctx.createRadialGradient(480, 128, 20, 480, 128, 420);
+  glow.addColorStop(0, "rgba(39, 217, 104, 0.14)");
+  glow.addColorStop(0.6, "rgba(39, 217, 104, 0.04)");
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1024, 256);
+
+  // Geometric BrandMark badge on the left
+  const bx = 92;
+  const by = 52;
+  const bs = 144;
+  const r = 32;
+
+  ctx.beginPath();
+  ctx.moveTo(bx + r, by);
+  ctx.lineTo(bx + bs - r, by);
+  ctx.quadraticCurveTo(bx + bs, by, bx + bs, by + r);
+  ctx.lineTo(bx + bs, by + bs - r);
+  ctx.quadraticCurveTo(bx + bs, by + bs, bx + bs - r, by + bs);
+  ctx.lineTo(bx + r, by + bs);
+  ctx.quadraticCurveTo(bx, by + bs, bx, by + bs - r);
+  ctx.lineTo(bx, by + r);
+  ctx.quadraticCurveTo(bx, by, bx + r, by);
+  ctx.closePath();
+  ctx.fillStyle = "#0E1612";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.55)";
+  ctx.stroke();
+
+  // BrandMark slanted green parallelogram
+  const scale = bs / 28;
+  ctx.beginPath();
+  ctx.moveTo(bx + 7.5 * scale, by + 18.5 * scale);
+  ctx.lineTo(bx + 13.5 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 20.5 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 14.5 * scale, by + 18.5 * scale);
+  ctx.closePath();
+  ctx.fillStyle = "#22C55E";
+  ctx.fill();
+
+  // BrandMark white corner accent
+  ctx.beginPath();
+  ctx.moveTo(bx + 7.5 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 11.2 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 9.2 * scale, by + 12.6 * scale);
+  ctx.lineTo(bx + 7.5 * scale, by + 12.6 * scale);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(243, 246, 244, 0.92)";
+  ctx.fill();
+
+  // Crisp "PrixPack" wordmark
+  ctx.fillStyle = "#f4f7f5";
+  ctx.font = "700 112px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText("PrixPack", 274, 114);
+
+  // Subtle emerald accent bar + sublabel
+  ctx.fillStyle = "#27d968";
+  ctx.fillRect(278, 174, 48, 5);
+
+  ctx.fillStyle = "#9fd8b5";
+  ctx.font = "600 26px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.fillText("BY PRIXTRIP  •  CORRIDOR FREIGHT", 342, 177);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
