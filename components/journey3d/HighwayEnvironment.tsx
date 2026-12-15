@@ -21,6 +21,8 @@ import {
   createHighwaySignTexture,
   createLampHaloTexture,
   createNightSkyTexture,
+  createPylonSignTexture,
+  createRoadBrandTexture,
   createRoadLightPoolTexture,
 } from "./proceduralTextures";
 
@@ -818,6 +820,7 @@ function TruckStopStation({
   auxTrailerPos,
   auxTrailerYaw = Math.PI / 2,
   pylonPos,
+  pylonTex = null,
   isDestination = false,
   isMobile = false,
 }: {
@@ -829,6 +832,7 @@ function TruckStopStation({
   auxTrailerPos: [number, number, number];
   auxTrailerYaw?: number;
   pylonPos: [number, number, number];
+  pylonTex?: THREE.CanvasTexture | null;
   isDestination?: boolean;
   isMobile?: boolean;
 }) {
@@ -934,20 +938,14 @@ function TruckStopStation({
           />
         </mesh>
         <mesh position={[0, 5.45, 0.28]}>
-          <boxGeometry args={[1.45, 0.84, 0.02]} />
+          <boxGeometry args={[1.48, 0.86, 0.02]} />
           <meshStandardMaterial
-            color="#e8efe9"
-            emissive="#cde8d6"
-            emissiveIntensity={0.85}
-            roughness={0.25}
-          />
-        </mesh>
-        <mesh position={[0, 5.45, 0.295]}>
-          <boxGeometry args={[1.28, 0.16, 0.02]} />
-          <meshStandardMaterial
-            color="#27d968"
-            emissive="#27d968"
-            emissiveIntensity={0.7}
+            color={pylonTex ? "#ffffff" : "#e8efe9"}
+            map={pylonTex ?? null}
+            emissiveMap={pylonTex ?? null}
+            emissive={pylonTex ? "#ffffff" : "#cde8d6"}
+            emissiveIntensity={pylonTex ? 0.65 : 0.85}
+            roughness={0.28}
           />
         </mesh>
         {/* Lower station availability price-style amber glow bars */}
@@ -966,9 +964,17 @@ function TruckStopStation({
         <mesh position={[0, 4.15, 0]} castShadow={!isMobile} receiveShadow>
           <boxGeometry args={[14.0, 0.44, 5.4]} />
           <meshStandardMaterial
-            color="#171d19"
-            roughness={0.52}
-            metalness={0.42}
+            color="#222a26"
+            roughness={0.48}
+            metalness={0.48}
+          />
+        </mesh>
+        <mesh position={[0, 4.38, 0]}>
+          <boxGeometry args={[14.12, 0.06, 5.52]} />
+          <meshStandardMaterial
+            color="#49544e"
+            roughness={0.38}
+            metalness={0.62}
           />
         </mesh>
         <mesh position={[0, 4.16, 2.715]}>
@@ -976,7 +982,7 @@ function TruckStopStation({
           <meshStandardMaterial
             color="#27d968"
             emissive="#27d968"
-            emissiveIntensity={0.35}
+            emissiveIntensity={0.42}
             roughness={0.38}
           />
         </mesh>
@@ -1042,6 +1048,14 @@ function TruckStopStation({
           </group>
         ))}
 
+        {/* Soft downward bay illumination beneath the canopy roof */}
+        <pointLight
+          position={[0, 3.45, 0.2]}
+          color="#ffefd6"
+          intensity={isMobile ? 18 : 28}
+          distance={16}
+          decay={2}
+        />
         {/* Warm canopy downlight illuminating truck & handoff island */}
         <pointLight
           position={[0, 3.8, 3.4]}
@@ -1182,34 +1196,75 @@ function TruckStopStation({
   );
 }
 
-/** Creates an irregular, scalloped evergreen branch tier geometry with organic vertex jitter. */
-function createJaggedPineTierGeometry(
-  radius: number,
-  height: number,
-  radialSegs: number,
-  heightSegs: number,
-  seed: number,
-): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(radius, height, radialSegs, heightSegs, false);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const r = Math.hypot(x, z);
-    // Keep the apex tip intact; displace branch skirt & mid-rings organically
-    if (r < 0.02 || y > height * 0.44) continue;
+/**
+ * Creates a single merged 5-tier feathery evergreen pine crown geometry
+ * with scalloped branch arms, drooping tips, and built-in vertex AO shading.
+ */
+function createMultiTierPineCrownGeometry(): THREE.BufferGeometry {
+  const tiers = [
+    { r: 1.38, h: 1.35, y: 1.45, seed: 1.1 },
+    { r: 1.16, h: 1.25, y: 2.15, seed: 2.3 },
+    { r: 0.94, h: 1.15, y: 2.82, seed: 3.7 },
+    { r: 0.72, h: 1.02, y: 3.44, seed: 5.1 },
+    { r: 0.48, h: 0.92, y: 4.02, seed: 6.4 },
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let vertexOffset = 0;
 
-    const angle = Math.atan2(z, x);
-    const hash = Math.sin(angle * 7.3 + y * 4.1 + seed) * 0.5 + 0.5;
-    const branchNotch = 0.84 + 0.28 * Math.sin(angle * 5.0 + seed * 1.7);
-    const radialScale = branchNotch * (0.86 + hash * 0.28);
-    const yJitter = (hash - 0.5) * 0.18 * (1 - (y + height * 0.5) / height);
+  const darkInner = new THREE.Color("#101c15");
+  const brightTip = new THREE.Color("#2b4534");
+  const tempCol = new THREE.Color();
 
-    pos.setXYZ(i, x * radialScale, y + yJitter, z * radialScale);
+  for (const tier of tiers) {
+    const cone = new THREE.ConeGeometry(tier.r, tier.h, 13, 2, false);
+    const nonIdx = cone.toNonIndexed();
+    nonIdx.computeVertexNormals();
+    const pos = nonIdx.attributes.position as THREE.BufferAttribute;
+    const norm = nonIdx.attributes.normal as THREE.BufferAttribute;
+
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+      const r = Math.hypot(x, z);
+      const radialRatio = Math.min(1, r / tier.r);
+
+      if (r > 0.02 && y < tier.h * 0.44) {
+        const ang = Math.atan2(z, x);
+        const branchArm =
+          0.74 + 0.34 * Math.sin(ang * 7.0 + tier.seed) +
+          0.12 * Math.cos(ang * 11.0 - tier.seed);
+        x *= branchArm;
+        z *= branchArm;
+        y -= radialRatio * 0.14 * (0.5 + 0.5 * Math.sin(ang * 7.0 + tier.seed));
+      }
+
+      positions.push(x, y + tier.y, z);
+      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+
+      const shade = Math.min(1, radialRatio * 0.8 + ((y + tier.h * 0.5) / tier.h) * 0.35);
+      tempCol.copy(darkInner).lerp(brightTip, shade);
+      colors.push(tempCol.r, tempCol.g, tempCol.b);
+    }
+
+    for (let i = 0; i < pos.count; i++) {
+      indices.push(vertexOffset + i);
+    }
+    vertexOffset += pos.count;
+    cone.dispose();
+    nonIdx.dispose();
   }
-  geo.computeVertexNormals();
-  return geo;
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  merged.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  merged.setIndex(indices);
+  merged.computeVertexNormals();
+  return merged;
 }
 
 /** Creates an irregular, partially embedded natural stone formation geometry. */
@@ -1231,38 +1286,19 @@ function createIrregularRockGeometry(seed: number): THREE.BufferGeometry {
   return geo;
 }
 
-/** Lightweight 3-crossed-plane scrub/grass tuft geometry (~12 triangles per instance). */
+/** Low-lying 3D organic roadside shrub/bush cluster geometry (clean from any camera angle). */
 function createScrubTuftGeometry(): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const indices: number[] = [];
-  const blades = 3;
-  const w = 0.22;
-  const h = 0.34;
-
-  for (let b = 0; b < blades; b++) {
-    const ang = (b / blades) * Math.PI;
-    const cos = Math.cos(ang);
-    const sin = Math.sin(ang);
-    const base = b * 4;
-
-    // Slightly flared top for natural grass cluster silhouette
-    positions.push(
-      -w * cos, 0, -w * sin,
-      w * cos, 0, w * sin,
-      w * 1.25 * cos, h, w * 1.25 * sin,
-      -w * 1.25 * cos, h, -w * 1.25 * sin,
-    );
-    for (let k = 0; k < 4; k++) {
-      normals.push(0, 1, 0);
-    }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  const geo = new THREE.IcosahedronGeometry(0.28, 1);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const lump = 0.85 + 0.25 * Math.sin(x * 11.0 + z * 9.0 + y * 7.0);
+    const ny = y < 0 ? y * 0.35 : y * 0.72 * lump;
+    pos.setXYZ(i, x * lump, ny + 0.08, z * lump);
   }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  geo.setIndex(indices);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -1279,15 +1315,15 @@ export function HighwayEnvironment({
 }: HighwayEnvironmentProps) {
   const laneDashRef = useRef<THREE.InstancedMesh>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
-  const treeLowerRef = useRef<THREE.InstancedMesh>(null);
-  const treeMidRef = useRef<THREE.InstancedMesh>(null);
-  const treeUpperRef = useRef<THREE.InstancedMesh>(null);
+  const treeCrownRef = useRef<THREE.InstancedMesh>(null);
   const bgTreeRef = useRef<THREE.InstancedMesh>(null);
   const boulderRef = useRef<THREE.InstancedMesh>(null);
   const scrubRef = useRef<THREE.InstancedMesh>(null);
   const guardPostRef = useRef<THREE.InstancedMesh>(null);
   const guardPostShadowRef = useRef<THREE.InstancedMesh>(null);
   const reflectorRef = useRef<THREE.InstancedMesh>(null);
+  const roadBrandMeshRef = useRef<THREE.Mesh>(null);
+  const roadBrandMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const roadSamples = useMemo(() => sampleRoadCurveXZ(120), []);
 
@@ -1302,6 +1338,8 @@ export function HighwayEnvironment({
         sky: null,
         roadPool: null,
         lampHalo: null,
+        roadBrand: null,
+        pylonSign: null,
         signA: null,
         signB: null,
       };
@@ -1315,6 +1353,8 @@ export function HighwayEnvironment({
       sky: createNightSkyTexture(),
       roadPool: createRoadLightPoolTexture(),
       lampHalo: createLampHaloTexture(),
+      roadBrand: createRoadBrandTexture(),
+      pylonSign: createPylonSignTexture(),
       signA: createHighwaySignTexture(
         "TRUCK STOP A",
         "HANDOFF BAY · AHEAD",
@@ -1419,6 +1459,7 @@ export function HighwayEnvironment({
   const guardrails = useMemo(() => {
     const runs = [
       buildGuardrailRun(-65, -26.5, 1, 3.25, 0.58),
+      buildGuardrailRun(-58, -24.5, -1, 3.25, 0.5),
       buildGuardrailRun(-4.5, 21.5, 1, 3.25, 0.58),
       buildGuardrailRun(43.5, 57.5, 1, 3.25, 0.58),
       buildGuardrailRun(-3.0, 20.0, -1, 3.25, 0.5),
@@ -1478,21 +1519,42 @@ export function HighwayEnvironment({
 
   const foliageGeos = useMemo(
     () => ({
-      lower: createJaggedPineTierGeometry(1.26, 2.25, 11, 3, 1.3),
-      mid: createJaggedPineTierGeometry(0.98, 2.05, 10, 3, 2.9),
-      upper: createJaggedPineTierGeometry(0.68, 1.75, 9, 2, 4.7),
-      bgSilhouette: createJaggedPineTierGeometry(1.65, 4.4, 9, 3, 7.1),
+      pineCrown: createMultiTierPineCrownGeometry(),
       rock: createIrregularRockGeometry(3.7),
       scrub: createScrubTuftGeometry(),
     }),
     [],
   );
 
+  const roadBrandAnchor = useMemo(() => {
+    const s = findSplineSAtX(-27.2);
+    const pt = CORRIDOR_CURVE.getPointAt(s);
+    const tangent = CORRIDOR_CURVE.getTangentAt(s).normalize();
+    const normal = new THREE.Vector3()
+      .crossVectors(new THREE.Vector3(0, 1, 0), tangent)
+      .normalize();
+    // Offset cleanly into the lower driving lane so it never touches the center dashed line
+    const laneOffset = -1.18;
+    return {
+      x: pt.x + normal.x * laneOffset,
+      z: pt.z + normal.z * laneOffset,
+      yaw: -Math.atan2(tangent.z, tangent.x),
+    };
+  }, []);
+
+  useFrame(() => {
+    const p = dampedProgressRef.current;
+    const opacity = 1 - smoothstep(0.02, 0.11, p);
+    if (roadBrandMeshRef.current && roadBrandMatRef.current) {
+      roadBrandMeshRef.current.visible = opacity > 0.01;
+      roadBrandMatRef.current.opacity = opacity;
+    }
+  });
   const dashCount = isMobile ? 38 : 62;
-  const treeCount = isMobile ? 42 : 80;
+  const treeCount = isMobile ? 56 : 104;
   const bgTreeCount = isMobile ? 36 : 68;
-  const boulderCount = isMobile ? 16 : 28;
-  const scrubCount = isMobile ? 64 : 130;
+  const boulderCount = isMobile ? 28 : 48;
+  const scrubCount = isMobile ? 76 : 155;
   const guardPostCount = guardrails.allPosts.length;
 
   useEffect(() => {
@@ -1545,28 +1607,23 @@ export function HighwayEnvironment({
     }
 
     const pinePalette = [
-      new THREE.Color("#0d1a14"),
-      new THREE.Color("#122219"),
-      new THREE.Color("#16281e"),
-      new THREE.Color("#101f17"),
+      new THREE.Color("#d0e4d6"),
+      new THREE.Color("#b8d0c0"),
+      new THREE.Color("#dceee1"),
+      new THREE.Color("#c2dac9"),
     ];
     const rockPalette = [
-      new THREE.Color("#1c211e"),
-      new THREE.Color("#232825"),
-      new THREE.Color("#171c1a"),
+      new THREE.Color("#343b38"),
+      new THREE.Color("#2b312f"),
+      new THREE.Color("#3e4642"),
     ];
     const scrubPalette = [
-      new THREE.Color("#1b261d"),
-      new THREE.Color("#222c20"),
-      new THREE.Color("#151e17"),
+      new THREE.Color("#27372a"),
+      new THREE.Color("#303e2d"),
+      new THREE.Color("#202e23"),
     ];
 
-    if (
-      treeTrunkRef.current &&
-      treeLowerRef.current &&
-      treeMidRef.current &&
-      treeUpperRef.current
-    ) {
+    if (treeTrunkRef.current && treeCrownRef.current) {
       let placed = 0;
       for (let i = 0; i < treeCount * 2 && placed < treeCount; i++) {
         const hashA = ((i * 73 + 19) % 100) / 100;
@@ -1577,24 +1634,30 @@ export function HighwayEnvironment({
         CORRIDOR_CURVE.getTangentAt(s, tangent).normalize();
         normal.crossVectors(up, tangent).normalize();
 
-        const depthDist = 7.4 + hashA * 22.0;
-        const tx = pt.x + normal.x * depthDist + (hashB - 0.5) * 3.8;
-        const tz = pt.z + normal.z * depthDist;
+        // Place a portion on the south-west embankment (bottom-left of 1st-frame drone view)
+        const isSouthEntry = s < 0.34 && i % 3 === 1;
+        const sideSign = isSouthEntry ? -1 : 1;
+        const depthDist = isSouthEntry
+          ? 7.0 + hashA * 15.5
+          : 7.4 + hashA * 22.0;
+        const tx = pt.x + normal.x * depthDist * sideSign + (hashB - 0.5) * 3.8;
+        const tz = pt.z + normal.z * depthDist * sideSign;
 
-        // Clear station plazas, parked trailers, and buildings cleanly
+        // Clear station plazas, parked trailers, buildings, and Stop A camera sightline
+        if (isSouthEntry && tx >= -24.5) continue;
         const nearStopA = tx > -29.5 && tx < 1.5 && tz > -18.5;
         const nearStopB = tx > 15.5 && tx < 45.5 && tz > -18.5;
         if (nearStopA || nearStopB) continue;
 
-        // Slightly thin out foreground trees in the 1st-frame background zone
-        if (s < 0.36 && i % 3 === 0) continue;
+        // Slightly thin out north-side foreground trees in the 1st-frame background zone
+        if (!isSouthEntry && s < 0.36 && i % 3 === 0) continue;
 
         const groundY = sampleTerrainHeight(tx, tz, roadSamples);
         const scale =
-          s < 0.36 ? 0.72 + hashC * 0.88 : 0.78 + hashC * 1.12;
+          s < 0.36 ? 0.74 + hashC * 0.86 : 0.8 + hashC * 1.1;
         const yaw = hashA * Math.PI * 2;
-        const leanX = (hashB - 0.5) * 0.06;
-        const leanZ = (hashC - 0.5) * 0.06;
+        const leanX = (hashB - 0.5) * 0.05;
+        const leanZ = (hashC - 0.5) * 0.05;
         const treeColor = pinePalette[placed % pinePalette.length];
 
         dummy.position.set(tx, groundY + 0.72 * scale, tz);
@@ -1603,45 +1666,21 @@ export function HighwayEnvironment({
         dummy.updateMatrix();
         treeTrunkRef.current.setMatrixAt(placed, dummy.matrix);
 
-        dummy.position.set(tx, groundY + 1.92 * scale, tz);
+        dummy.position.set(tx, groundY, tz);
         dummy.rotation.set(leanX, yaw + 0.4, leanZ);
-        dummy.scale.set(scale * (0.95 + hashB * 0.12), scale, scale);
-        dummy.updateMatrix();
-        treeLowerRef.current.setMatrixAt(placed, dummy.matrix);
-        treeLowerRef.current.setColorAt(placed, treeColor);
-
-        dummy.position.set(tx, groundY + 2.95 * scale, tz);
-        dummy.rotation.set(leanX, yaw + 1.25, leanZ);
-        dummy.scale.set(scale, scale * (0.94 + hashA * 0.12), scale);
-        dummy.updateMatrix();
-        treeMidRef.current.setMatrixAt(placed, dummy.matrix);
-        treeMidRef.current.setColorAt(placed, treeColor);
-
-        dummy.position.set(tx, groundY + 3.88 * scale, tz);
-        dummy.rotation.set(leanX, yaw + 2.1, leanZ);
         dummy.scale.set(scale, scale, scale);
         dummy.updateMatrix();
-        treeUpperRef.current.setMatrixAt(placed, dummy.matrix);
-        treeUpperRef.current.setColorAt(placed, treeColor);
+        treeCrownRef.current.setMatrixAt(placed, dummy.matrix);
+        treeCrownRef.current.setColorAt(placed, treeColor);
 
         placed++;
       }
       treeTrunkRef.current.count = placed;
-      treeLowerRef.current.count = placed;
-      treeMidRef.current.count = placed;
-      treeUpperRef.current.count = placed;
+      treeCrownRef.current.count = placed;
       treeTrunkRef.current.instanceMatrix.needsUpdate = true;
-      treeLowerRef.current.instanceMatrix.needsUpdate = true;
-      treeMidRef.current.instanceMatrix.needsUpdate = true;
-      treeUpperRef.current.instanceMatrix.needsUpdate = true;
-      if (treeLowerRef.current.instanceColor) {
-        treeLowerRef.current.instanceColor.needsUpdate = true;
-      }
-      if (treeMidRef.current.instanceColor) {
-        treeMidRef.current.instanceColor.needsUpdate = true;
-      }
-      if (treeUpperRef.current.instanceColor) {
-        treeUpperRef.current.instanceColor.needsUpdate = true;
+      treeCrownRef.current.instanceMatrix.needsUpdate = true;
+      if (treeCrownRef.current.instanceColor) {
+        treeCrownRef.current.instanceColor.needsUpdate = true;
       }
     }
 
@@ -1655,13 +1694,13 @@ export function HighwayEnvironment({
         CORRIDOR_CURVE.getTangentAt(s, tangent).normalize();
         normal.crossVectors(up, tangent).normalize();
 
-        const depthDist = 32.0 + hashA * 28.0;
+        const depthDist = 30.0 + hashA * 28.0;
         const bx = pt.x + normal.x * depthDist + (hashB - 0.5) * 6.0;
         const bz = pt.z + normal.z * depthDist;
         const groundY = sampleTerrainHeight(bx, bz, roadSamples);
-        const scale = 1.1 + hashB * 0.95;
+        const scale = 1.15 + hashB * 0.95;
 
-        dummy.position.set(bx, groundY + 2.1 * scale, bz);
+        dummy.position.set(bx, groundY, bz);
         dummy.rotation.set(0, hashA * Math.PI * 2, 0);
         dummy.scale.set(scale, scale, scale);
         dummy.updateMatrix();
@@ -1682,17 +1721,20 @@ export function HighwayEnvironment({
         CORRIDOR_CURVE.getTangentAt(s, tangent).normalize();
         normal.crossVectors(up, tangent).normalize();
 
-        const sideOffset = 4.6 + hashA * 7.5;
+        const isSouthEntry = s < 0.34 && i % 3 === 1;
+        const sideSign = isSouthEntry ? -1 : 1;
+        const sideOffset = (4.6 + hashA * 7.5) * sideSign;
         const bx = pt.x + normal.x * sideOffset;
         const bz = pt.z + normal.z * sideOffset;
 
+        if (isSouthEntry && bx >= -24.5) continue;
         const nearStopA = bx > -29.5 && bx < 1.5 && bz > -18.5;
         const nearStopB = bx > 15.5 && bx < 45.5 && bz > -18.5;
         if (nearStopA || nearStopB) continue;
 
         const by = sampleTerrainHeight(bx, bz, roadSamples);
-        const sx = 0.45 + hashB * 0.72;
-        const sy = 0.24 + hashA * 0.36;
+        const sx = 0.55 + hashB * 0.92;
+        const sy = 0.28 + hashA * 0.44;
 
         dummy.position.set(bx, by + sy * 0.28, bz);
         dummy.rotation.set(hashA * 0.35, hashB * Math.PI * 2, 0);
@@ -1722,10 +1764,13 @@ export function HighwayEnvironment({
         CORRIDOR_CURVE.getTangentAt(s, tangent).normalize();
         normal.crossVectors(up, tangent).normalize();
 
-        const sideOffset = 3.25 + hashA * 2.4;
+        const isSouthEntry = s < 0.34 && i % 3 === 1;
+        const sideSign = isSouthEntry ? -1 : 1;
+        const sideOffset = (3.25 + hashA * 2.4) * sideSign;
         const sxPos = pt.x + normal.x * sideOffset + (hashB - 0.5) * 1.2;
         const szPos = pt.z + normal.z * sideOffset;
 
+        if (isSouthEntry && sxPos >= -24.5) continue;
         const nearStopA = sxPos > -29.5 && sxPos < 1.5 && szPos > -18.5;
         const nearStopB = sxPos > 15.5 && sxPos < 45.5 && szPos > -18.5;
         if (nearStopA || nearStopB) continue;
@@ -1768,10 +1813,7 @@ export function HighwayEnvironment({
       leftEdgeTubeGeo.dispose();
       rightEdgeTubeGeo.dispose();
       guardrails.railGeos.forEach((g) => g.dispose());
-      foliageGeos.lower.dispose();
-      foliageGeos.mid.dispose();
-      foliageGeos.upper.dispose();
-      foliageGeos.bgSilhouette.dispose();
+      foliageGeos.pineCrown.dispose();
       foliageGeos.rock.dispose();
       foliageGeos.scrub.dispose();
       textures.asphalt?.dispose();
@@ -1782,6 +1824,8 @@ export function HighwayEnvironment({
       textures.sky?.dispose();
       textures.roadPool?.dispose();
       textures.lampHalo?.dispose();
+      textures.roadBrand?.dispose();
+      textures.pylonSign?.dispose();
       textures.signA?.dispose();
       textures.signB?.dispose();
     };
@@ -1818,7 +1862,7 @@ export function HighwayEnvironment({
           map={textures.ground?.map ?? null}
           roughnessMap={textures.ground?.roughnessMap ?? null}
           bumpMap={textures.ground?.bumpMap ?? null}
-          bumpScale={0.04}
+          bumpScale={0.11}
           roughness={0.94}
           metalness={0.02}
         />
@@ -1831,7 +1875,7 @@ export function HighwayEnvironment({
           map={textures.gravel?.map ?? null}
           roughnessMap={textures.gravel?.roughnessMap ?? null}
           bumpMap={textures.gravel?.bumpMap ?? null}
-          bumpScale={0.035}
+          bumpScale={0.075}
           roughness={0.92}
           metalness={0.02}
         />
@@ -1844,11 +1888,37 @@ export function HighwayEnvironment({
           map={textures.asphalt?.map ?? null}
           roughnessMap={textures.asphalt?.roughnessMap ?? null}
           bumpMap={textures.asphalt?.bumpMap ?? null}
-          bumpScale={0.025}
+          bumpScale={0.045}
           roughness={0.9}
           metalness={0.12}
         />
       </mesh>
+
+      {/* 1st-frame thermoplastic "PrixPack" road marking inside the lane (reacts to headlights, fades on scroll) */}
+      {textures.roadBrand ? (
+        <group
+          position={[roadBrandAnchor.x, 0.023, roadBrandAnchor.z]}
+          rotation={[0, roadBrandAnchor.yaw, 0]}
+        >
+          <mesh
+            ref={roadBrandMeshRef}
+            rotation={[-Math.PI / 2, 0, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={[7.4, 1.8]} />
+            <meshStandardMaterial
+              ref={roadBrandMatRef}
+              map={textures.roadBrand}
+              roughness={0.5}
+              metalness={0.05}
+              transparent
+              depthWrite={false}
+              polygonOffset
+              polygonOffsetFactor={-2}
+            />
+          </mesh>
+        </group>
+      ) : null}
 
       {/* Continuous brushed galvanized steel highway guardrails */}
       {guardrails.railGeos.map((railGeo, i) => (
@@ -1941,24 +2011,24 @@ export function HighwayEnvironment({
         </group>
       ))}
 
-      {/* Restrained green highway edge guides framing the corridor curve */}
+      {/* Crisp painted highway edge lines framing the corridor curve */}
       <mesh geometry={leftEdgeTubeGeo}>
         <meshStandardMaterial
-          color="#27d968"
-          emissive="#27d968"
-          emissiveIntensity={0.28}
+          color="#cfd8d3"
+          emissive="#9eb3a8"
+          emissiveIntensity={0.08}
           transparent
-          opacity={0.42}
+          opacity={0.72}
           roughness={0.45}
         />
       </mesh>
       <mesh geometry={rightEdgeTubeGeo}>
         <meshStandardMaterial
-          color="#27d968"
-          emissive="#27d968"
-          emissiveIntensity={0.28}
+          color="#cfd8d3"
+          emissive="#9eb3a8"
+          emissiveIntensity={0.08}
           transparent
-          opacity={0.42}
+          opacity={0.72}
           roughness={0.45}
         />
       </mesh>
@@ -2067,39 +2137,27 @@ export function HighwayEnvironment({
         </group>
       ))}
 
-      {/* Multi-tiered irregular evergreen pines with per-instance forest green variation */}
+      {/* 5-tier feathery evergreen pines with vertex AO & per-instance green variation (1 draw call) */}
       <instancedMesh
         ref={treeTrunkRef}
         args={[undefined, undefined, treeCount]}
       >
         <cylinderGeometry args={[0.11, 0.18, 1.5, 6]} />
-        <meshStandardMaterial color="#1f1813" roughness={0.95} />
+        <meshStandardMaterial color="#241c16" roughness={0.95} />
       </instancedMesh>
       <instancedMesh
-        ref={treeLowerRef}
-        args={[foliageGeos.lower, undefined, treeCount]}
+        ref={treeCrownRef}
+        args={[foliageGeos.pineCrown, undefined, treeCount]}
       >
-        <meshStandardMaterial color="#ffffff" roughness={0.93} />
-      </instancedMesh>
-      <instancedMesh
-        ref={treeMidRef}
-        args={[foliageGeos.mid, undefined, treeCount]}
-      >
-        <meshStandardMaterial color="#ffffff" roughness={0.92} />
-      </instancedMesh>
-      <instancedMesh
-        ref={treeUpperRef}
-        args={[foliageGeos.upper, undefined, treeCount]}
-      >
-        <meshStandardMaterial color="#ffffff" roughness={0.9} />
+        <meshStandardMaterial color="#ffffff" vertexColors roughness={0.92} />
       </instancedMesh>
 
       {/* Distant background treeline ridge silhouettes receding into night mist */}
       <instancedMesh
         ref={bgTreeRef}
-        args={[foliageGeos.bgSilhouette, undefined, bgTreeCount]}
+        args={[foliageGeos.pineCrown, undefined, bgTreeCount]}
       >
-        <meshStandardMaterial color="#0b1410" roughness={0.96} />
+        <meshStandardMaterial color="#132119" roughness={0.96} />
       </instancedMesh>
 
       {/* Irregular, partially embedded basalt & slate roadside rock formations */}
@@ -2114,15 +2172,14 @@ export function HighwayEnvironment({
         />
       </instancedMesh>
 
-      {/* Low-lying roadside grass tufts & scrub clusters near guardrails and rocks */}
+      {/* Low-lying 3D roadside shrub clusters near guardrails and rocks */}
       <instancedMesh
         ref={scrubRef}
         args={[foliageGeos.scrub, undefined, scrubCount]}
       >
         <meshStandardMaterial
           color="#ffffff"
-          roughness={0.92}
-          side={THREE.DoubleSide}
+          roughness={0.93}
         />
       </instancedMesh>
 
@@ -2136,7 +2193,39 @@ export function HighwayEnvironment({
         auxTrailerPos={[-4.6, 0, -10.8]}
         auxTrailerYaw={Math.PI * 0.5}
         pylonPos={[-25.6, 0, -8.5]}
+        pylonTex={textures.pylonSign}
         isMobile={isMobile}
+      />
+      {/* Focused destination light pool & subtle curb fill near waiting shipper with package */}
+      {textures.roadPool ? (
+        <mesh
+          position={[
+            TRUCK_STOP_A.shipperPos.x,
+            0.09,
+            TRUCK_STOP_A.shipperPos.z - 0.15,
+          ]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <planeGeometry args={[3.4, 3.4]} />
+          <meshBasicMaterial
+            map={textures.roadPool}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            opacity={0.62}
+          />
+        </mesh>
+      ) : null}
+      <pointLight
+        position={[
+          TRUCK_STOP_A.shipperPos.x,
+          2.2,
+          TRUCK_STOP_A.shipperPos.z + 0.35,
+        ]}
+        color="#ffe8c4"
+        intensity={isMobile ? 3.0 : 4.5}
+        distance={6.5}
+        decay={2}
       />
       <StationPerson
         position={[

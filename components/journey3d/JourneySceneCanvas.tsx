@@ -208,14 +208,14 @@ export function JourneySceneCanvas({
             powerPreference: "high-performance",
           }}
         >
-          <color attach="background" args={["#070b12"]} />
-          <fogExp2 attach="fog" args={["#0e1620", isMobile ? 0.015 : 0.0135]} />
+          <color attach="background" args={["#0c131a"]} />
+          <fogExp2 attach="fog" args={["#17212b", isMobile ? 0.0135 : 0.012]} />
 
-          <hemisphereLight args={["#9ab0c7", "#11171b", 0.95]} />
+          <hemisphereLight args={["#c2d6e8", "#242e2a", 1.75]} />
           <directionalLight
             position={[14, 24, 18]}
-            intensity={2.35}
-            color="#f2f6f3"
+            intensity={3.0}
+            color="#e4eef7"
             castShadow={!isMobile}
             shadow-mapSize={[1024, 1024]}
             shadow-camera-left={-42}
@@ -226,15 +226,15 @@ export function JourneySceneCanvas({
           />
           <directionalLight
             position={[20, 9, -20]}
-            intensity={0.85}
-            color="#a0ddaf"
+            intensity={1.35}
+            color="#8ec7a4"
           />
 
           <Suspense fallback={null}>
             <Environment resolution={128}>
               <Lightformer
                 form="rect"
-                intensity={2.2}
+                intensity={2.8}
                 color="#e4ece7"
                 position={[0, 12, 6]}
                 rotation={[Math.PI / 2, 0, 0]}
@@ -242,7 +242,7 @@ export function JourneySceneCanvas({
               />
               <Lightformer
                 form="rect"
-                intensity={0.9}
+                intensity={1.2}
                 color="#a0ddaf"
                 position={[-16, 4, -12]}
                 rotation={[0, Math.PI / 4, 0]}
@@ -250,7 +250,7 @@ export function JourneySceneCanvas({
               />
               <Lightformer
                 form="rect"
-                intensity={0.8}
+                intensity={1.05}
                 color="#ffe3b8"
                 position={[18, 4, -10]}
                 rotation={[0, -Math.PI / 4, 0]}

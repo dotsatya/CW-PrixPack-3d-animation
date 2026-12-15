@@ -9,12 +9,10 @@ import {
   getBrakeIntensity,
   getCargoDoorOpenFactor,
   getTruckSplineProgress,
-  smoothstep,
 } from "./journeyPath";
 import {
   createContactShadowTexture,
   createHeadlightBeamTexture,
-  createPrixPackTrailerDecalTexture,
 } from "./proceduralTextures";
 
 interface SemiTruckModelProps {
@@ -52,9 +50,6 @@ export function SemiTruckModel({
   const wheelRefs = useRef<(THREE.Group | null)[]>([]);
   const brakeLeftMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const brakeRightMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const prixPackDecalRef = useRef<THREE.Mesh>(null);
-  const prixPackDecalMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const heroRimLightRef = useRef<THREE.PointLight>(null);
   const lastProgressRef = useRef(-1);
 
   const tempTractorPos = useMemo(() => new THREE.Vector3(), []);
@@ -148,13 +143,11 @@ export function SemiTruckModel({
       return {
         contactShadowTex: null,
         headlightBeamTex: null,
-        prixPackDecalTex: null,
       };
     }
     return {
       contactShadowTex: createContactShadowTexture(),
       headlightBeamTex: createHeadlightBeamTexture(),
-      prixPackDecalTex: createPrixPackTrailerDecalTexture(),
     };
   }, []);
 
@@ -162,7 +155,6 @@ export function SemiTruckModel({
     return () => {
       decals.contactShadowTex?.dispose();
       decals.headlightBeamTex?.dispose();
-      decals.prixPackDecalTex?.dispose();
     };
   }, [decals]);
 
@@ -217,16 +209,6 @@ export function SemiTruckModel({
       const wheelAngle = (s * CORRIDOR_LENGTH) / WHEEL_RADIUS;
       for (const wheel of wheelRefs.current) {
         if (wheel) wheel.rotation.x = wheelAngle;
-      }
-
-      // Show PrixPack branding on the trailer body only on the 1st frame, fading out as the journey begins
-      const decalOpacity = 1 - smoothstep(0.015, 0.08, p);
-      if (prixPackDecalRef.current && prixPackDecalMatRef.current) {
-        prixPackDecalRef.current.visible = decalOpacity > 0.01;
-        prixPackDecalMatRef.current.opacity = decalOpacity;
-      }
-      if (heroRimLightRef.current) {
-        heroRimLightRef.current.intensity = decalOpacity * (isMobile ? 4.5 : 7.0);
       }
     }
 
@@ -504,40 +486,6 @@ export function SemiTruckModel({
           <boxGeometry args={[0.012, 0.07, 4.4]} />
           <primitive object={materials.accentGreen} attach="material" />
         </mesh>
-
-        {/* Opening-frame PrixPack branding on passenger-side trailer wall (fades out on scroll) */}
-        {decals.prixPackDecalTex ? (
-          <mesh
-            ref={prixPackDecalRef}
-            position={[-0.928, 2.64, -3.45]}
-            rotation={[0, -Math.PI / 2, 0]}
-          >
-            <planeGeometry args={[4.6, 1.15]} />
-            <meshStandardMaterial
-              ref={prixPackDecalMatRef}
-              map={decals.prixPackDecalTex}
-              emissiveMap={decals.prixPackDecalTex}
-              emissive="#ffffff"
-              emissiveIntensity={0.65}
-              transparent
-              depthWrite={false}
-              polygonOffset
-              polygonOffsetFactor={-2}
-              roughness={0.35}
-              metalness={0.15}
-            />
-          </mesh>
-        ) : null}
-
-        {/* Broad 1st-frame studio fill light evenly illuminating trailer, storage bay & cab */}
-        <pointLight
-          ref={heroRimLightRef}
-          position={[-6.5, 3.6, -2.8]}
-          color="#d8f5e3"
-          intensity={isMobile ? 4.5 : 7.0}
-          distance={20}
-          decay={2}
-        />
 
         {/* Exterior structural trailer wall ribs catching streetlamp reflections */}
         {[-6.2, -4.85, -3.5, -2.15, -0.8].map((zPos, i) => (

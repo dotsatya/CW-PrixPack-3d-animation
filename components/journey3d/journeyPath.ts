@@ -217,17 +217,16 @@ interface CameraOffsetKeyframe {
 
 const TRUCK_RELATIVE_CAMERA_KEYS: readonly CameraOffsetKeyframe[] = [
   {
-    // Scene 1 (1st frame): Full broadside / slight 3/4 hero shot showing the entire truck,
-    // PrixPack trailer branding, open storage compartment, and cab driver gate
+    // Scene 1 (1st frame): High-altitude cinematic drone establishing shot of the night highway corridor
     at: 0.0,
-    posOffset: new THREE.Vector3(-6.9, 2.05, 9.6),
-    lookOffset: new THREE.Vector3(-3.85, 1.55, -2.25),
+    posOffset: new THREE.Vector3(18.0, 22.0, 20.0),
+    lookOffset: new THREE.Vector3(10.0, 0.5, 2.5),
   },
   {
-    // Smooth pull-out from broadside truck profile into the highway corridor
+    // Smooth drone descent into the normal highway tracking angle
     at: 0.07,
-    posOffset: new THREE.Vector3(7.5, 5.2, 13.5),
-    lookOffset: new THREE.Vector3(-3.0, 1.2, 0.2),
+    posOffset: new THREE.Vector3(11.5, 10.5, 15.5),
+    lookOffset: new THREE.Vector3(1.5, 1.0, 0.8),
   },
   {
     // Approaching Truck Stop A

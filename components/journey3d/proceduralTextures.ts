@@ -137,9 +137,9 @@ export function createGravelPBRTextures(): PBRTextureSet {
   const rCtx = roughCanvas.getContext("2d")!;
   const bCtx = bumpCanvas.getContext("2d")!;
 
-  cCtx.fillStyle = "#151916";
+  cCtx.fillStyle = "#262c29";
   cCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = "#ececec";
+  rCtx.fillStyle = "#e6e6e6";
   rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = "#7a7a7a";
   bCtx.fillRect(0, 0, size, size);
@@ -149,11 +149,11 @@ export function createGravelPBRTextures(): PBRTextureSet {
     const y = Math.floor(rand() * size);
     const v = rand();
     const s = v > 0.72 ? 2 : 1;
-    const base = Math.floor(14 + v * 28);
-    cCtx.fillStyle = `rgb(${base + 2}, ${base + 3}, ${base})`;
+    const base = Math.floor(24 + v * 40);
+    cCtx.fillStyle = `rgb(${base + 2}, ${base + 4}, ${base + 1})`;
     cCtx.fillRect(x, y, s, s);
 
-    const bv = Math.floor(60 + v * 140);
+    const bv = Math.floor(45 + v * 165);
     bCtx.fillStyle = `rgb(${bv}, ${bv}, ${bv})`;
     bCtx.fillRect(x, y, s, s);
   }
@@ -196,37 +196,37 @@ export function createGroundPBRTextures(): PBRTextureSet {
   const rCtx = roughCanvas.getContext("2d")!;
   const bCtx = bumpCanvas.getContext("2d")!;
 
-  cCtx.fillStyle = "#121714";
+  cCtx.fillStyle = "#1d2420";
   cCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = "#e6e6e6";
+  rCtx.fillStyle = "#e4e4e4";
   rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = "#808080";
   bCtx.fillRect(0, 0, size, size);
 
-  // Broad soil, crushed slate gravel & muted dry grass patches
-  for (let i = 0; i < 72; i++) {
+  // Broad soil, mossy turf & rocky slate patches
+  for (let i = 0; i < 78; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const rad = 22 + rand() * 58;
     const patchType = rand();
     const grad = cCtx.createRadialGradient(px, py, 3, px, py, rad);
-    if (patchType < 0.38) {
-      grad.addColorStop(0, "rgba(14, 17, 15, 0.5)");
-      grad.addColorStop(1, "rgba(14, 17, 15, 0)");
+    if (patchType < 0.36) {
+      grad.addColorStop(0, "rgba(21, 26, 23, 0.55)");
+      grad.addColorStop(1, "rgba(21, 26, 23, 0)");
     } else if (patchType < 0.72) {
-      grad.addColorStop(0, "rgba(31, 37, 26, 0.42)");
-      grad.addColorStop(1, "rgba(31, 37, 26, 0)");
+      grad.addColorStop(0, "rgba(40, 53, 38, 0.48)");
+      grad.addColorStop(1, "rgba(40, 53, 38, 0)");
     } else {
-      grad.addColorStop(0, "rgba(34, 39, 37, 0.36)");
-      grad.addColorStop(1, "rgba(34, 39, 37, 0)");
+      grad.addColorStop(0, "rgba(44, 50, 47, 0.44)");
+      grad.addColorStop(1, "rgba(44, 50, 47, 0)");
     }
     cCtx.fillStyle = grad;
     cCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
 
     const rGrad = rCtx.createRadialGradient(px, py, 3, px, py, rad);
-    const rTone = patchType > 0.72 ? 195 : 235;
-    rGrad.addColorStop(0, `rgba(${rTone}, ${rTone}, ${rTone}, 0.45)`);
-    rGrad.addColorStop(1, "rgba(230, 230, 230, 0)");
+    const rTone = patchType > 0.72 ? 185 : 230;
+    rGrad.addColorStop(0, `rgba(${rTone}, ${rTone}, ${rTone}, 0.5)`);
+    rGrad.addColorStop(1, "rgba(228, 228, 228, 0)");
     rCtx.fillStyle = rGrad;
     rCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
   }
@@ -237,13 +237,13 @@ export function createGroundPBRTextures(): PBRTextureSet {
     const y = Math.floor(rand() * size);
     const v = rand();
     const s = v > 0.86 ? 2 : 1;
-    const r = Math.floor(15 + v * 22);
-    const g = Math.floor(19 + v * 25);
-    const bl = Math.floor(16 + v * 19);
+    const r = Math.floor(24 + v * 34);
+    const g = Math.floor(30 + v * 38);
+    const bl = Math.floor(25 + v * 30);
     cCtx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
     cCtx.fillRect(x, y, s, s);
 
-    const b = Math.floor(55 + v * 145);
+    const b = Math.floor(45 + v * 165);
     bCtx.fillStyle = `rgb(${b}, ${b}, ${b})`;
     bCtx.fillRect(x, y, s, s);
   }
@@ -287,9 +287,9 @@ export function createConcretePBRTextures(): PBRTextureSet {
   const rCtx = roughCanvas.getContext("2d")!;
   const bCtx = bumpCanvas.getContext("2d")!;
 
-  cCtx.fillStyle = "#1c221e";
+  cCtx.fillStyle = "#282f2b";
   cCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = "#dedede";
+  rCtx.fillStyle = "#d8d8d8";
   rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = "#848484";
   bCtx.fillRect(0, 0, size, size);
@@ -384,11 +384,11 @@ export function createNightSkyTexture(): THREE.CanvasTexture {
   const rand = mulberry32(9012);
 
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0.0, "#070b12"); // Zenith deep midnight navy
-  grad.addColorStop(0.42, "#0b111a");
-  grad.addColorStop(0.72, "#111922"); // Slate-charcoal mist band
-  grad.addColorStop(0.88, "#16202a"); // Muted misty horizon glow behind ridge
-  grad.addColorStop(1.0, "#0c1218");
+  grad.addColorStop(0.0, "#0b121a"); // Zenith deep midnight navy
+  grad.addColorStop(0.42, "#101923");
+  grad.addColorStop(0.72, "#17212b"); // Slate-charcoal mist band
+  grad.addColorStop(0.88, "#1e2a36"); // Muted misty horizon glow behind ridge
+  grad.addColorStop(1.0, "#121a22");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 512);
 
@@ -547,84 +547,113 @@ export function createHighwaySignTexture(
   return tex;
 }
 
-/** High-contrast PrixPack trailer-side branding decal for the opening hero frame. */
-export function createPrixPackTrailerDecalTexture(): THREE.CanvasTexture {
+/** Realistic weathered off-white thermoplastic "PrixPack" road-surface stencil texture. */
+export function createRoadBrandTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
+  const rand = mulberry32(5521);
 
   ctx.clearRect(0, 0, 1024, 256);
 
-  // Subtle ambient emerald wash behind the wordmark
-  const glow = ctx.createRadialGradient(480, 128, 20, 480, 128, 420);
-  glow.addColorStop(0, "rgba(39, 217, 104, 0.14)");
-  glow.addColorStop(0.6, "rgba(39, 217, 104, 0.04)");
-  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 1024, 256);
-
-  // Geometric BrandMark badge on the left
-  const bx = 92;
-  const by = 52;
-  const bs = 144;
-  const r = 32;
-
-  ctx.beginPath();
-  ctx.moveTo(bx + r, by);
-  ctx.lineTo(bx + bs - r, by);
-  ctx.quadraticCurveTo(bx + bs, by, bx + bs, by + r);
-  ctx.lineTo(bx + bs, by + bs - r);
-  ctx.quadraticCurveTo(bx + bs, by + bs, bx + bs - r, by + bs);
-  ctx.lineTo(bx + r, by + bs);
-  ctx.quadraticCurveTo(bx, by + bs, bx, by + bs - r);
-  ctx.lineTo(bx, by + r);
-  ctx.quadraticCurveTo(bx, by, bx + r, by);
-  ctx.closePath();
-  ctx.fillStyle = "#0E1612";
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "rgba(74, 222, 128, 0.55)";
-  ctx.stroke();
-
-  // BrandMark slanted green parallelogram
-  const scale = bs / 28;
-  ctx.beginPath();
-  ctx.moveTo(bx + 7.5 * scale, by + 18.5 * scale);
-  ctx.lineTo(bx + 13.5 * scale, by + 9.5 * scale);
-  ctx.lineTo(bx + 20.5 * scale, by + 9.5 * scale);
-  ctx.lineTo(bx + 14.5 * scale, by + 18.5 * scale);
-  ctx.closePath();
-  ctx.fillStyle = "#22C55E";
-  ctx.fill();
-
-  // BrandMark white corner accent
-  ctx.beginPath();
-  ctx.moveTo(bx + 7.5 * scale, by + 9.5 * scale);
-  ctx.lineTo(bx + 11.2 * scale, by + 9.5 * scale);
-  ctx.lineTo(bx + 9.2 * scale, by + 12.6 * scale);
-  ctx.lineTo(bx + 7.5 * scale, by + 12.6 * scale);
-  ctx.closePath();
-  ctx.fillStyle = "rgba(243, 246, 244, 0.92)";
-  ctx.fill();
-
-  // Crisp "PrixPack" wordmark
-  ctx.fillStyle = "#f4f7f5";
-  ctx.font = "700 112px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  // Softened 1-2px edge off-white thermoplastic paint stretched longitudinally along the lane
+  ctx.save();
+  ctx.translate(512, 128);
+  ctx.scale(1.18, 0.96);
+  ctx.shadowColor = "rgba(212, 220, 216, 0.45)";
+  ctx.shadowBlur = 2.5;
+  ctx.fillStyle = "#d4dcd8";
+  ctx.font = "800 162px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("PrixPack", 274, 114);
+  ctx.fillText("PrixPack", 0, 4);
+  ctx.restore();
 
-  // Subtle emerald accent bar + sublabel
-  ctx.fillStyle = "#27d968";
-  ctx.fillRect(278, 174, 48, 5);
+  // Subtract two longitudinal tire-wear fade streaks & asphalt micro-grain pores
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
 
-  ctx.fillStyle = "#9fd8b5";
-  ctx.font = "600 26px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  ctx.fillText("BY PRIXTRIP  •  CORRIDOR FREIGHT", 342, 177);
+  for (const ty of [74, 182]) {
+    const wearGrad = ctx.createLinearGradient(0, ty - 26, 0, ty + 26);
+    wearGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    wearGrad.addColorStop(0.5, "rgba(0, 0, 0, 0.28)");
+    wearGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = wearGrad;
+    ctx.fillRect(0, ty - 26, 1024, 52);
+  }
+
+  for (let i = 0; i < 4200; i++) {
+    const px = rand() * 1024;
+    const py = rand() * 256;
+    const sz = rand() > 0.8 ? 2.2 : 1.3;
+    const alpha = 0.14 + rand() * 0.28;
+    ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+    ctx.fillRect(px, py, sz, sz);
+  }
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Backlit roadside pylon sign texture ("HUB A" / PrixPack emblem). */
+export function createPylonSignTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = "#0c1410";
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Subtle emerald frame
+  ctx.strokeStyle = "rgba(39, 217, 104, 0.65)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, 244, 116);
+
+  // BrandMark emblem on left
+  const bx = 22;
+  const by = 28;
+  const bs = 52;
+  ctx.fillStyle = "#101b15";
+  ctx.fillRect(bx, by, bs, bs);
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.6)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(bx, by, bs, bs);
+
+  const sc = bs / 28;
+  ctx.beginPath();
+  ctx.moveTo(bx + 7.5 * sc, by + 18.5 * sc);
+  ctx.lineTo(bx + 13.5 * sc, by + 9.5 * sc);
+  ctx.lineTo(bx + 20.5 * sc, by + 9.5 * sc);
+  ctx.lineTo(bx + 14.5 * sc, by + 18.5 * sc);
+  ctx.closePath();
+  ctx.fillStyle = "#22C55E";
+  ctx.fill();
+
+  // "HUB A" pill + "PRIXPACK" label
+  ctx.fillStyle = "#27d968";
+  ctx.fillRect(90, 26, 74, 24);
+  ctx.fillStyle = "#08120c";
+  ctx.font = "800 15px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText("HUB A", 104, 39);
+
+  ctx.fillStyle = "#eef3f0";
+  ctx.font = "700 26px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.fillText("PrixPack", 90, 74);
+
+  ctx.fillStyle = "#8fd1a8";
+  ctx.font = "600 12px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.fillText("CORRIDOR STOP", 90, 98);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
