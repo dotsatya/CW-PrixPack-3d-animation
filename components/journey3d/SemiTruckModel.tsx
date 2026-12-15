@@ -13,6 +13,7 @@ import {
 import {
   createContactShadowTexture,
   createHeadlightBeamTexture,
+  createPrixPackTrailerDecalTexture,
 } from "./proceduralTextures";
 
 interface SemiTruckModelProps {
@@ -143,11 +144,13 @@ export function SemiTruckModel({
       return {
         contactShadowTex: null,
         headlightBeamTex: null,
+        prixPackDecalTex: null,
       };
     }
     return {
       contactShadowTex: createContactShadowTexture(),
       headlightBeamTex: createHeadlightBeamTexture(),
+      prixPackDecalTex: createPrixPackTrailerDecalTexture(),
     };
   }, []);
 
@@ -155,6 +158,7 @@ export function SemiTruckModel({
     return () => {
       decals.contactShadowTex?.dispose();
       decals.headlightBeamTex?.dispose();
+      decals.prixPackDecalTex?.dispose();
     };
   }, [decals]);
 
@@ -486,6 +490,28 @@ export function SemiTruckModel({
           <boxGeometry args={[0.012, 0.07, 4.4]} />
           <primitive object={materials.accentGreen} attach="material" />
         </mesh>
+
+        {/* PrixPack branding on passenger-side trailer wall */}
+        {decals.prixPackDecalTex ? (
+          <mesh
+            position={[-0.928, 2.64, -3.45]}
+            rotation={[0, -Math.PI / 2, 0]}
+          >
+            <planeGeometry args={[4.6, 1.15]} />
+            <meshStandardMaterial
+              map={decals.prixPackDecalTex}
+              emissiveMap={decals.prixPackDecalTex}
+              emissive="#ffffff"
+              emissiveIntensity={0.48}
+              transparent
+              depthWrite={false}
+              polygonOffset
+              polygonOffsetFactor={-2}
+              roughness={0.38}
+              metalness={0.15}
+            />
+          </mesh>
+        ) : null}
 
         {/* Exterior structural trailer wall ribs catching streetlamp reflections */}
         {[-6.2, -4.85, -3.5, -2.15, -0.8].map((zPos, i) => (

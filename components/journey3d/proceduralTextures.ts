@@ -547,7 +547,7 @@ export function createHighwaySignTexture(
   return tex;
 }
 
-/** Realistic weathered off-white thermoplastic "PrixPack" road-surface stencil texture. */
+/** Realistic weathered off-white thermoplastic "PrixTrip" road-surface stencil texture. */
 export function createRoadBrandTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -567,7 +567,7 @@ export function createRoadBrandTexture(): THREE.CanvasTexture {
   ctx.font = "800 162px system-ui, -apple-system, 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("PrixPack", 0, 4);
+  ctx.fillText("PrixTrip", 0, 4);
   ctx.restore();
 
   // Subtract two longitudinal tire-wear fade streaks & asphalt micro-grain pores
@@ -654,6 +654,70 @@ export function createPylonSignTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** High-contrast PrixPack trailer-side branding decal for the semi-truck body. */
+export function createPrixPackTrailerDecalTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.clearRect(0, 0, 1024, 256);
+
+  // Geometric BrandMark badge on the left
+  const bx = 132;
+  const by = 56;
+  const bs = 144;
+  const r = 32;
+
+  ctx.beginPath();
+  ctx.moveTo(bx + r, by);
+  ctx.lineTo(bx + bs - r, by);
+  ctx.quadraticCurveTo(bx + bs, by, bx + bs, by + r);
+  ctx.lineTo(bx + bs, by + bs - r);
+  ctx.quadraticCurveTo(bx + bs, by + bs, bx + bs - r, by + bs);
+  ctx.lineTo(bx + r, by + bs);
+  ctx.quadraticCurveTo(bx, by + bs, bx, by + bs - r);
+  ctx.lineTo(bx, by + r);
+  ctx.quadraticCurveTo(bx, by, bx + r, by);
+  ctx.closePath();
+  ctx.fillStyle = "#0E1612";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.55)";
+  ctx.stroke();
+
+  const scale = bs / 28;
+  ctx.beginPath();
+  ctx.moveTo(bx + 7.5 * scale, by + 18.5 * scale);
+  ctx.lineTo(bx + 13.5 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 20.5 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 14.5 * scale, by + 18.5 * scale);
+  ctx.closePath();
+  ctx.fillStyle = "#22C55E";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(bx + 7.5 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 11.2 * scale, by + 9.5 * scale);
+  ctx.lineTo(bx + 9.2 * scale, by + 12.6 * scale);
+  ctx.lineTo(bx + 7.5 * scale, by + 12.6 * scale);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(243, 246, 244, 0.92)";
+  ctx.fill();
+
+  // Bold "PrixPack" wordmark
+  ctx.fillStyle = "#eef3f0";
+  ctx.font = "800 132px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText("PrixPack", 312, 130);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
