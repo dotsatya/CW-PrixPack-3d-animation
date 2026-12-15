@@ -1341,7 +1341,6 @@ export function HighwayEnvironment({
     const normal = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
 
-    let activeIdx = 0;
     for (let i = 0; i < totalCandidates; i++) {
       const s = 0.04 + (i / (totalCandidates - 1)) * 0.92;
       CORRIDOR_CURVE.getPointAt(s, pt);
@@ -1362,9 +1361,8 @@ export function HighwayEnvironment({
         x: pt.x + normal.x * offset,
         z: pt.z + normal.z * offset,
         yaw: Math.atan2(-normal.x, -normal.z),
-        hasPointLight: !isMobile && activeIdx % 4 === 0,
+        hasPointLight: false,
       });
-      activeIdx++;
     }
     return items;
   }, [isMobile]);

@@ -195,7 +195,7 @@ export function JourneySceneCanvas({
       <SceneErrorBoundary onError={onWebGLError}>
         <Canvas
           shadows={isMobile ? false : true}
-          dpr={isMobile ? [1, 1.25] : [1, 1.35]}
+          dpr={isMobile ? [1, 1.1] : [1, 1.15]}
           frameloop={isActive ? "always" : "never"}
           camera={{
             position: [-26, 4.2, -1],
@@ -217,7 +217,7 @@ export function JourneySceneCanvas({
             intensity={2.35}
             color="#f2f6f3"
             castShadow={!isMobile}
-            shadow-mapSize={[1024, 1024]}
+            shadow-mapSize={[512, 512]}
             shadow-camera-left={-42}
             shadow-camera-right={54}
             shadow-camera-top={26}

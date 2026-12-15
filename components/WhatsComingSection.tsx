@@ -35,7 +35,7 @@ export function WhatsComingSection() {
       aria-labelledby="whats-coming-heading"
       className="scroll-mt-20 overflow-x-clip border-b border-border bg-surface-1/35"
     >
-      <div className="mx-auto max-w-[1280px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-10 lg:py-22">
+      <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-22">
         <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left column: sticky section title & description */}
           <div className="lg:col-span-5">
@@ -90,7 +90,7 @@ export function WhatsComingSection() {
                       </p>
                     </div>
                   </motion.li>
-                )
+                ),
               )}
             </ol>
           </div>

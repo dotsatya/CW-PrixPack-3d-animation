@@ -219,14 +219,10 @@ export function SemiTruckModel({
         if (wheel) wheel.rotation.x = wheelAngle;
       }
 
-      // Show PrixPack branding on the trailer body only on the 1st frame, fading out as the journey begins
-      const decalOpacity = 1 - smoothstep(0.015, 0.08, p);
-      if (prixPackDecalRef.current && prixPackDecalMatRef.current) {
-        prixPackDecalRef.current.visible = decalOpacity > 0.01;
-        prixPackDecalMatRef.current.opacity = decalOpacity;
-      }
+      // Fade out only the 1st-frame studio rim light as the journey begins; keep PrixPack logo permanent
+      const rimOpacity = 1 - smoothstep(0.015, 0.08, p);
       if (heroRimLightRef.current) {
-        heroRimLightRef.current.intensity = decalOpacity * (isMobile ? 4.5 : 7.0);
+        heroRimLightRef.current.intensity = rimOpacity * (isMobile ? 4.5 : 7.0);
       }
     }
 

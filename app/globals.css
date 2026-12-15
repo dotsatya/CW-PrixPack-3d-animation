@@ -16,7 +16,7 @@
   --color-signal-dim: var(--signal-dim);
   --font-sans: var(--font-public-sans);
   --font-display: var(--font-bricolage);
-  --font-mono: var(--font-jetbrains-mono);
+  --font-mono: var(--font-public-sans);
   --font-heading: var(--font-bricolage);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -80,7 +80,6 @@
   }
 
   html {
-    scroll-behavior: smooth;
     color-scheme: dark;
     scrollbar-color: rgba(74, 222, 128, 0.25) #060807;
     scrollbar-width: thin;
@@ -187,6 +186,48 @@
   animation: pp-loader-sweep 1.35s var(--ease-in-out) infinite;
 }
 
+@keyframes pp-scroll-wheel {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+
+.pp-scroll-wheel {
+  animation: pp-scroll-wheel 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes pp-scroll-chevron {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translate3d(0, -2px, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0);
+  }
+}
+
+.pp-scroll-chevron-1 {
+  animation: pp-scroll-chevron 1.8s ease-in-out infinite;
+}
+
+.pp-scroll-chevron-2 {
+  animation: pp-scroll-chevron 1.8s ease-in-out 0.22s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -201,7 +242,10 @@
     }
   }
   .pp-live-ring,
-  .pp-loader-sweep {
+  .pp-loader-sweep,
+  .pp-scroll-wheel,
+  .pp-scroll-chevron-1,
+  .pp-scroll-chevron-2 {
     animation: none;
   }
   .pp-pressable {

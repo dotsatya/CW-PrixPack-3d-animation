@@ -18,7 +18,28 @@ export interface FaqItem {
  * Populate with client-supplied FAQ questions and answers once provided.
  * Kept empty during prelaunch so no unapproved answers are published.
  */
-export const CLIENT_FAQ_ITEMS: readonly FaqItem[] = [];
+export const CLIENT_FAQ_ITEMS: readonly FaqItem[] = [
+  {
+    id: "is-prixpack-live",
+    question: "Is PrixPack live right now?",
+    answer: "Draft question — approved answer pending client confirmation.",
+  },
+  {
+    id: "how-does-prixpack-work",
+    question: "How does PrixPack work?",
+    answer: "Draft question — approved answer pending client confirmation.",
+  },
+  {
+    id: "who-can-drive",
+    question: "Who can drive with PrixPack?",
+    answer: "Draft question — approved answer pending client confirmation.",
+  },
+  {
+    id: "pickup-dropoff-locations",
+    question: "Where do package pickups and drop-offs take place?",
+    answer: "Draft question — approved answer pending client confirmation.",
+  },
+];
 
 const SUGGESTED_FAQ_TOPICS = [
   "Current availability",
@@ -41,7 +62,7 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
       aria-labelledby="faq-heading"
       className="scroll-mt-20 overflow-x-clip border-b border-border"
     >
-      <div className="mx-auto max-w-[1280px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-10 lg:py-22">
+      <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-22">
         <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-5">
             <Reveal y={12} duration={0.44} className="lg:sticky lg:top-24">
@@ -60,7 +81,7 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
 
           <Reveal y={12} delay={0.06} duration={0.44} className="lg:col-span-7">
             {items.length > 0 ? (
-              <Accordion className="divide-y divide-border border-y border-border">
+              <Accordion className="divide-y divide-border rounded-2xl border border-border bg-surface-1/40 px-5 sm:px-7">
                 {items.map((item) => (
                   <AccordionItem
                     key={item.id}

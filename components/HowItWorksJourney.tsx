@@ -32,9 +32,9 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 const LazyJourneySceneCanvas = dynamic(
   () =>
     import("@/components/journey3d/JourneySceneCanvas").then(
-      (mod) => mod.JourneySceneCanvas
+      (mod) => mod.JourneySceneCanvas,
     ),
-  { ssr: false }
+  { ssr: false },
 );
 
 const HERO_PILLARS = [
@@ -120,7 +120,7 @@ export function HowItWorksJourney() {
       (entries) => {
         setIsVisible(entries.some((entry) => entry.isIntersecting));
       },
-      { threshold: 0.01 }
+      { threshold: 0.01 },
     );
 
     activeObserver.observe(section);
@@ -170,7 +170,9 @@ export function HowItWorksJourney() {
           setHasScrolled((prev) => (prev === scrolled ? prev : scrolled));
 
           const isHeroActive = p >= 0.9;
-          setHeroRevealed((prev) => (prev === isHeroActive ? prev : isHeroActive));
+          setHeroRevealed((prev) =>
+            prev === isHeroActive ? prev : isHeroActive,
+          );
 
           const nextStage = getJourneyStageIndex(p);
           setActiveStage((prev) => (prev === nextStage ? prev : nextStage));
@@ -183,7 +185,7 @@ export function HowItWorksJourney() {
         trigger.kill();
       };
     },
-    { scope: trackRef, dependencies: [reduceMotion, webglFailed] }
+    { scope: trackRef, dependencies: [reduceMotion, webglFailed] },
   );
 
   const jumpToStage = (stage: (typeof JOURNEY_STAGES)[number]) => {
@@ -220,7 +222,10 @@ export function HowItWorksJourney() {
         <div className="mx-auto max-w-[1440px] pt-10 pb-14 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:pt-14 sm:pb-16 lg:px-12 lg:pb-24">
           <div className="mb-8 max-w-2xl space-y-4 sm:mb-10">
             <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-signal-bright/30 bg-surface-2/90 px-3.5 py-1.5">
-              <span className="size-2 rounded-full bg-signal" aria-hidden="true" />
+              <span
+                className="size-2 rounded-full bg-signal"
+                aria-hidden="true"
+              />
               <span className="text-xs font-medium text-foreground">
                 Coming soon - not live yet
               </span>
@@ -233,9 +238,10 @@ export function HowItWorksJourney() {
               <span className="block text-signal-bright">to anyplace.</span>
             </h1>
             <p className="max-w-[56ch] text-[0.9375rem] leading-[1.6] text-[#C5D0C9] sm:text-[1.0625rem]">
-              Rush and after-hours packages moving through active highway freight—handed
-              off directly with verified truck drivers at truck stops, so urgent shipments
-              keep rolling after traditional parcel cutoffs close.
+              Rush and after-hours packages moving through active highway
+              freight—handed off directly with verified truck drivers at truck
+              stops, so urgent shipments keep rolling after traditional parcel
+              cutoffs close.
             </p>
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:items-center sm:gap-3">
               <DriverOnboardingLink
@@ -262,7 +268,11 @@ export function HowItWorksJourney() {
                   <div className="flex items-center gap-2.5">
                     {currentStage.isFinal ? (
                       <span className="flex size-6 items-center justify-center rounded-full bg-signal/15 text-signal">
-                        <Check animated={false} className="size-3.5" aria-hidden="true" />
+                        <Check
+                          animated={false}
+                          className="size-3.5"
+                          aria-hidden="true"
+                        />
                       </span>
                     ) : null}
                     <p className="font-display text-lg font-semibold text-foreground sm:text-xl">
@@ -287,7 +297,7 @@ export function HowItWorksJourney() {
                     onClick={() => jumpToStage(stage)}
                     className={cn(
                       "pp-pressable flex min-h-[56px] flex-col items-start justify-center gap-1 bg-surface-1 px-4 py-3 text-left transition-colors",
-                      isSelected ? "bg-surface-2" : "hover:bg-surface-2/60"
+                      isSelected ? "bg-surface-2" : "hover:bg-surface-2/60",
                     )}
                   >
                     <span
@@ -295,7 +305,7 @@ export function HowItWorksJourney() {
                         "font-mono text-[11px] uppercase",
                         isSelected || isCompleted
                           ? "text-signal"
-                          : "text-muted-foreground"
+                          : "text-muted-foreground",
                       )}
                     >
                       {isCompleted
@@ -315,16 +325,15 @@ export function HowItWorksJourney() {
         </div>
       ) : (
         /* Scroll-driven sticky 3D Hero + Logistics Journey runway */
-        <div
-          ref={trackRef}
-          className="relative h-[460vh] md:h-[560vh]"
-        >
+        <div ref={trackRef} className="relative h-[460vh] md:h-[560vh]">
           <div className="sticky top-16 h-[calc(100dvh-4rem)] w-full overflow-hidden bg-[#080A09]">
             {/* Eager-mounted Three.js / R3F Hero Scene with smooth fade-in arrival */}
             <div
               className={cn(
                 "absolute inset-0 transition-[opacity,transform] duration-700 ease-out",
-                isSceneReady ? "scale-100 opacity-100" : "scale-[1.015] opacity-0"
+                isSceneReady
+                  ? "scale-100 opacity-100"
+                  : "scale-[1.015] opacity-0",
               )}
             >
               <LazyJourneySceneCanvas
@@ -341,17 +350,18 @@ export function HowItWorksJourney() {
               aria-hidden={isSceneReady}
               className={cn(
                 "pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080A09] px-6 transition-opacity duration-500 ease-out",
-                isSceneReady ? "opacity-0" : "opacity-100"
+                isSceneReady ? "opacity-0" : "opacity-100",
               )}
             >
               <div className="flex flex-col items-center gap-5">
-            
-                  <BrandMark />
-              
+                <BrandMark />
 
                 <div className="flex flex-col items-center gap-2 text-center">
                   <div className="flex items-center gap-2 text-xs font-medium tracking-[0.08em] text-foreground uppercase">
-                    <Truck className="size-3.5 text-signal" aria-hidden="true" />
+                    <Truck
+                      className="size-3.5 text-signal"
+                      aria-hidden="true"
+                    />
                     <span>Preparing 3D corridor</span>
                   </div>
                   <div className="h-0.5 w-48 overflow-hidden rounded-full bg-white/[0.08]">
@@ -377,7 +387,9 @@ export function HowItWorksJourney() {
               aria-hidden={heroRevealed || !isSceneReady}
               className={cn(
                 "pointer-events-none relative z-10 mx-auto flex h-full max-w-[1440px] flex-col justify-between pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] transition-opacity duration-500 sm:px-8 sm:pt-6 sm:pb-7 lg:px-12",
-                heroRevealed || !isSceneReady ? "invisible opacity-0" : "visible opacity-100"
+                heroRevealed || !isSceneReady
+                  ? "invisible opacity-0"
+                  : "visible opacity-100",
               )}
             >
               {/* Top Row: Collapsible Delivery Status Milestone Stepper */}
@@ -388,7 +400,7 @@ export function HowItWorksJourney() {
                     "w-full max-w-[260px] overflow-hidden rounded-xl border border-border bg-[#080A09]/92 shadow-lg transition-[opacity,transform] duration-500 ease-out sm:max-w-[304px]",
                     !hasScrolled || heroRevealed
                       ? "pointer-events-none -translate-y-2 opacity-0"
-                      : "pointer-events-auto translate-y-0 opacity-100"
+                      : "pointer-events-auto translate-y-0 opacity-100",
                   )}
                 >
                   <button
@@ -480,7 +492,7 @@ export function HowItWorksJourney() {
                                     "mt-1 h-5 w-px",
                                     isCompleted
                                       ? "bg-signal/45"
-                                      : "bg-white/[0.12]"
+                                      : "bg-white/[0.12]",
                                   )}
                                 />
                               ) : null}
@@ -495,7 +507,7 @@ export function HowItWorksJourney() {
                                     ? "font-semibold text-signal"
                                     : isCompleted
                                       ? "font-medium text-foreground group-hover:text-signal"
-                                      : "font-medium text-muted-foreground group-hover:text-foreground/80"
+                                      : "font-medium text-muted-foreground group-hover:text-foreground/80",
                                 )}
                               >
                                 {stage.title}
@@ -505,7 +517,7 @@ export function HowItWorksJourney() {
                                   "mt-0.5 text-[11px] leading-tight",
                                   isCurrent || isFinalActive
                                     ? "text-signal/90"
-                                    : "text-muted-foreground/85"
+                                    : "text-muted-foreground/85",
                                 )}
                               >
                                 {stateLabel}
@@ -517,16 +529,56 @@ export function HowItWorksJourney() {
                     </div>
                   ) : null}
                 </div>
-
-                <span className="shrink-0 rounded-full border border-border/80 bg-[#080A09]/88 px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground sm:px-3 sm:text-[11px]">
-                  <span className="sm:hidden">Scroll</span>
-                  <span className="hidden sm:inline">Scroll to follow the journey</span>
-                </span>
               </div>
 
-              {/* Bottom compact route caption + hairline green progress rail */}
-              <div className="flex flex-col gap-3">
-                <div className="max-w-xl rounded-lg border border-border/80 bg-[#080A09]/90 px-4 py-2.5 sm:px-5 sm:py-3">
+              {/* Bottom area: 1st-frame centered headline + scroll animation, transitioning to route caption on scroll */}
+              <div className="relative flex flex-col gap-3">
+                {/* 1st-frame bottom-center headline + animated scroll cue (fades out once scrolling begins) */}
+                <div
+                  aria-hidden={hasScrolled || heroRevealed}
+                  className={cn(
+                    "pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2.5 px-3 text-center transition-[opacity,transform] duration-500 ease-out sm:bottom-5 sm:gap-3",
+                    hasScrolled || heroRevealed
+                      ? "translate-y-2 opacity-0"
+                      : "translate-y-0 opacity-100",
+                  )}
+                >
+                  <p className="mb-2 font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.03em] text-foreground drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] sm:mb-4 sm:text-4xl lg:text-[2.65rem]">
+                    From Anytime{" "}
+                    <span className="text-signal-bright">To Any Place</span>
+                  </p>
+
+                  {/* Pure visual scroll-down animation with label above */}
+                  <div
+                    aria-hidden="true"
+                    className="flex flex-col items-center gap-1"
+                  >
+                    <span className="mb-1 font-sans text-xs font-medium tracking-wide text-muted-foreground">
+                      Scroll to follow the journey
+                    </span>
+                    <div className="flex flex-col items-center -space-y-2 text-signal-bright">
+                      <ChevronDown
+                        animated={false}
+                        className="pp-scroll-chevron-1 size-4"
+                      />
+                      <ChevronDown
+                        animated={false}
+                        className="pp-scroll-chevron-2 size-4"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stage caption box (hidden on 1st frame, fades in once user scrolls) */}
+                <div
+                  aria-hidden={!hasScrolled || heroRevealed}
+                  className={cn(
+                    "max-w-xl rounded-lg border border-border/80 bg-[#080A09]/90 px-4 py-2.5 transition-[opacity,transform] duration-500 ease-out sm:px-5 sm:py-3",
+                    !hasScrolled || heroRevealed
+                      ? "pointer-events-none translate-y-2 opacity-0"
+                      : "translate-y-0 opacity-100",
+                  )}
+                >
                   <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
                     <span className="font-medium text-foreground">
                       {currentStage.title}:
@@ -542,7 +594,10 @@ export function HowItWorksJourney() {
                 >
                   <div
                     ref={progressBarRef}
-                    style={{ transform: "scaleX(0)", transformOrigin: "left center" }}
+                    style={{
+                      transform: "scaleX(0)",
+                      transformOrigin: "left center",
+                    }}
                     className="h-full w-full bg-signal"
                   />
                 </div>
@@ -556,7 +611,7 @@ export function HowItWorksJourney() {
               style={{ opacity: 0, transform: "translate3d(0, 18px, 0)" }}
               className={cn(
                 "absolute inset-0 z-20 flex items-end lg:items-center",
-                heroRevealed ? "pointer-events-auto" : "pointer-events-none"
+                heroRevealed ? "pointer-events-auto" : "pointer-events-none",
               )}
             >
               {/* Subtle obsidian gradient scrim behind left/bottom copy (keeps 3D truck luminous) */}
@@ -589,16 +644,19 @@ export function HowItWorksJourney() {
                       className="font-display text-[1.85rem] font-semibold leading-[1.06] tracking-[-0.03em] text-balance text-foreground sm:text-[2.75rem] lg:text-[3.5rem]"
                     >
                       From anytime{" "}
-                      <span className="block text-signal-bright">to anyplace.</span>
+                      <span className="block text-signal-bright">
+                        to anyplace.
+                      </span>
                     </h1>
 
                     {/* Mount point: inject client-supplied shipper qualification questions here once supplied */}
 
                     {/* Service explanation */}
                     <p className="max-w-[54ch] text-[0.875rem] leading-[1.52] text-[#C5D0C9] sm:text-[1rem] sm:leading-[1.6] lg:text-[1.0625rem]">
-                      Rush and after-hours packages moving through active highway freight—handed
-                      off directly with verified truck drivers at truck stops, so urgent shipments
-                      keep rolling after traditional parcel cutoffs close.
+                      Rush and after-hours packages moving through active
+                      highway freight—handed off directly with verified truck
+                      drivers at truck stops, so urgent shipments keep rolling
+                      after traditional parcel cutoffs close.
                     </p>
 
                     {/* Primary & Secondary CTAs */}
@@ -610,7 +668,9 @@ export function HowItWorksJourney() {
 
                       <button
                         type="button"
-                        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                        onClick={() =>
+                          window.scrollTo({ top: 0, behavior: "smooth" })
+                        }
                         className="pp-pressable group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 text-[13px] font-medium text-foreground backdrop-blur-sm active:bg-white/[0.09] hover:border-signal-bright/45 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright sm:min-h-[48px] sm:w-auto sm:px-6 sm:text-sm"
                       >
                         <CirclePlay
@@ -624,9 +684,14 @@ export function HowItWorksJourney() {
                     {/* PrixTrip attribution */}
                     <div className="flex items-center gap-2 pt-0.5 text-xs text-muted-foreground sm:gap-2.5 sm:pt-1 sm:text-sm">
                       <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-white/10 bg-surface-2/80 text-signal-bright sm:size-6">
-                        <Truck className="size-3 sm:size-3.5" aria-hidden="true" />
+                        <Truck
+                          className="size-3 sm:size-3.5"
+                          aria-hidden="true"
+                        />
                       </span>
-                      <span>From the team behind PrixTrip, the free trucker app.</span>
+                      <span>
+                        From the team behind PrixTrip, the free trucker app.
+                      </span>
                     </div>
                   </div>
 
@@ -635,7 +700,11 @@ export function HowItWorksJourney() {
                     <div className="pointer-events-none max-w-md select-none">
                       <div className="flex items-start gap-3 rounded-xl border border-white/15 bg-[#070B09]/76 px-4 py-3.5 backdrop-blur-md shadow-[0_14px_36px_-12px_rgba(0,0,0,0.85)]">
                         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-signal-bright/30 bg-signal/15 text-signal-bright">
-                          <Moon animated={false} className="size-4" aria-hidden="true" />
+                          <Moon
+                            animated={false}
+                            className="size-4"
+                            aria-hidden="true"
+                          />
                         </span>
                         <p className="font-display text-sm font-medium leading-snug tracking-[-0.01em] text-foreground sm:text-[0.9375rem]">
                           Handed off after 7pm?{" "}
@@ -658,7 +727,10 @@ export function HowItWorksJourney() {
                         className="flex items-center gap-3 bg-[#0B100D] px-4 py-3.5 lg:gap-3.5 lg:px-6 lg:py-4"
                       >
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-signal-bright/20 bg-signal/10 text-signal-bright lg:size-10">
-                          <Icon className="size-4 lg:size-4.5" aria-hidden="true" />
+                          <Icon
+                            className="size-4 lg:size-4.5"
+                            aria-hidden="true"
+                          />
                         </span>
                         <div className="min-w-0">
                           <p className="font-display text-sm font-semibold tracking-[-0.01em] text-foreground">
