@@ -8,6 +8,8 @@ import * as THREE from "three";
  * inside the painted stalls, connected by a sweeping highway S-curve.
  */
 export const CORRIDOR_CONTROL_POINTS = [
+  new THREE.Vector3(-68, 0, -27), // Extended left-side highway horizon for 1st frame
+  new THREE.Vector3(-56, 0, -20),
   new THREE.Vector3(-44, 0, -13), // Upper-left entry approach
   new THREE.Vector3(-33, 0, -6.5),
   new THREE.Vector3(-24, 0, -2.5), // Straight approach into Truck Stop A
@@ -27,7 +29,7 @@ export const CORRIDOR_CURVE = new THREE.CatmullRomCurve3(
   CORRIDOR_CONTROL_POINTS,
   false,
   "catmullrom",
-  0.35
+  0.35,
 );
 
 export const CORRIDOR_LENGTH = CORRIDOR_CURVE.getLength();
@@ -36,7 +38,7 @@ export const CORRIDOR_LENGTH = CORRIDOR_CURVE.getLength();
  * Find exact normalized `s` values corresponding to x = -14.5 (Truck Stop A)
  * and x = +34.5 (Truck Stop B) on the straight bay segments.
  */
-function findSplineSAtX(targetX: number): number {
+export function findSplineSAtX(targetX: number): number {
   let bestS = 0;
   let bestDist = Infinity;
   const pt = new THREE.Vector3();
@@ -53,10 +55,11 @@ function findSplineSAtX(targetX: number): number {
   return bestS;
 }
 
+export const START_POSE_S = findSplineSAtX(-36.4);
 export const TRUCK_STOP_A_S = findSplineSAtX(-14.2);
 export const TRUCK_STOP_B_S = findSplineSAtX(34.8);
 
-export const HERO_POSE_S = 0.962;
+export const HERO_POSE_S = findSplineSAtX(55.2);
 
 export const TRUCK_STOP_A = {
   bayOrigin: CORRIDOR_CURVE.getPointAt(TRUCK_STOP_A_S),
@@ -145,7 +148,7 @@ export function getTruckSplineProgress(progress: number): number {
 
   if (p <= 0.15) {
     const t = smoothstep(0, 0.15, p);
-    return THREE.MathUtils.lerp(0.06, TRUCK_STOP_A_S, t);
+    return THREE.MathUtils.lerp(START_POSE_S, TRUCK_STOP_A_S, t);
   }
   if (p <= 0.36) {
     return TRUCK_STOP_A_S;
@@ -168,6 +171,10 @@ export function getTruckSplineProgress(progress: number): number {
 /** Returns cargo bay door open ratio [0..1] during Stop A, Stop B, and final hero showcase. */
 export function getCargoDoorOpenFactor(progress: number): number {
   const p = THREE.MathUtils.clamp(progress, 0, 1);
+  // 1st-frame showcase: compartment hatch starts open so the storage bay is visible, then closes on scroll
+  if (p < 0.065) {
+    return 0.78 * (1 - smoothstep(0.015, 0.065, p));
+  }
   // Stop A door opens 0.19..0.225, closes 0.295..0.325
   if (p >= 0.19 && p <= 0.325) {
     if (p < 0.225) return smoothstep(0.19, 0.225, p);
@@ -210,10 +217,17 @@ interface CameraOffsetKeyframe {
 
 const TRUCK_RELATIVE_CAMERA_KEYS: readonly CameraOffsetKeyframe[] = [
   {
-    // Scene 1: Wide elevated 3/4 view showing incoming truck along the highway curve
+    // Scene 1 (1st frame): Full broadside / slight 3/4 hero shot showing the entire truck,
+    // PrixPack trailer branding, open storage compartment, and cab driver gate
     at: 0.0,
-    posOffset: new THREE.Vector3(16.5, 8.2, 17.5),
-    lookOffset: new THREE.Vector3(-3.2, 1.1, 0.0),
+    posOffset: new THREE.Vector3(-6.9, 2.05, 9.6),
+    lookOffset: new THREE.Vector3(-3.85, 1.55, -2.25),
+  },
+  {
+    // Smooth pull-out from broadside truck profile into the highway corridor
+    at: 0.07,
+    posOffset: new THREE.Vector3(7.5, 5.2, 13.5),
+    lookOffset: new THREE.Vector3(-3.0, 1.2, 0.2),
   },
   {
     // Approaching Truck Stop A
@@ -283,7 +297,7 @@ export function sampleTruckTrackingCamera(
   tractorPos: THREE.Vector3,
   aspect: number,
   outPos: THREE.Vector3,
-  outLook: THREE.Vector3
+  outLook: THREE.Vector3,
 ) {
   const p = THREE.MathUtils.clamp(dampedProgress, 0, 1);
 
@@ -309,15 +323,27 @@ export function sampleTruckTrackingCamera(
     tempPosOffset.x *= 0.65;
     tempPosOffset.y += 2.3;
     tempPosOffset.z += 5.8;
-    tempLookOffset.x = THREE.MathUtils.lerp(tempLookOffset.x * 0.45, -0.85, heroT);
+    tempLookOffset.x = THREE.MathUtils.lerp(
+      tempLookOffset.x * 0.45,
+      -0.85,
+      heroT,
+    );
     tempLookOffset.z = THREE.MathUtils.lerp(tempLookOffset.z * 0.5, 0.4, heroT);
     tempLookOffset.y -= 1.45 * heroT;
   } else if (aspect < 1.35) {
     // Tablet / compact landscape: moderate pull-back so truck + hero copy stay balanced
     tempPosOffset.y += 1.0;
     tempPosOffset.z += 2.8;
-    tempLookOffset.x = THREE.MathUtils.lerp(tempLookOffset.x * 0.72, -2.4, heroT);
-    tempLookOffset.z = THREE.MathUtils.lerp(tempLookOffset.z * 0.72, 1.8, heroT);
+    tempLookOffset.x = THREE.MathUtils.lerp(
+      tempLookOffset.x * 0.72,
+      -2.4,
+      heroT,
+    );
+    tempLookOffset.z = THREE.MathUtils.lerp(
+      tempLookOffset.z * 0.72,
+      1.8,
+      heroT,
+    );
     tempLookOffset.y -= 0.55 * heroT;
   }
 

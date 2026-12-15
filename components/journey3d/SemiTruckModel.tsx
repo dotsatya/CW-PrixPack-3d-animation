@@ -9,10 +9,12 @@ import {
   getBrakeIntensity,
   getCargoDoorOpenFactor,
   getTruckSplineProgress,
+  smoothstep,
 } from "./journeyPath";
 import {
   createContactShadowTexture,
   createHeadlightBeamTexture,
+  createPrixPackTrailerDecalTexture,
 } from "./proceduralTextures";
 
 interface SemiTruckModelProps {
@@ -50,6 +52,10 @@ export function SemiTruckModel({
   const wheelRefs = useRef<(THREE.Group | null)[]>([]);
   const brakeLeftMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const brakeRightMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const prixPackDecalRef = useRef<THREE.Mesh>(null);
+  const prixPackDecalMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const heroRimLightRef = useRef<THREE.PointLight>(null);
+  const lastProgressRef = useRef(-1);
 
   const tempTractorPos = useMemo(() => new THREE.Vector3(), []);
   const tempTractorAhead = useMemo(() => new THREE.Vector3(), []);
@@ -139,11 +145,16 @@ export function SemiTruckModel({
 
   const decals = useMemo(() => {
     if (typeof document === "undefined") {
-      return { contactShadowTex: null, headlightBeamTex: null };
+      return {
+        contactShadowTex: null,
+        headlightBeamTex: null,
+        prixPackDecalTex: null,
+      };
     }
     return {
       contactShadowTex: createContactShadowTexture(),
       headlightBeamTex: createHeadlightBeamTexture(),
+      prixPackDecalTex: createPrixPackTrailerDecalTexture(),
     };
   }, []);
 
@@ -151,6 +162,7 @@ export function SemiTruckModel({
     return () => {
       decals.contactShadowTex?.dispose();
       decals.headlightBeamTex?.dispose();
+      decals.prixPackDecalTex?.dispose();
     };
   }, [decals]);
 
@@ -160,50 +172,62 @@ export function SemiTruckModel({
     if (!tractor || !trailer) return;
 
     const p = dampedProgressRef.current;
-    const s = getTruckSplineProgress(p);
+    const isSettled = Math.abs(p - lastProgressRef.current) < 1e-5;
+    if (!isSettled) {
+      lastProgressRef.current = p;
+      const s = getTruckSplineProgress(p);
 
-    CORRIDOR_CURVE.getPointAt(s, tempTractorPos);
-    CORRIDOR_CURVE.getPointAt(Math.min(1, s + 0.012), tempTractorAhead);
+      CORRIDOR_CURVE.getPointAt(s, tempTractorPos);
+      CORRIDOR_CURVE.getPointAt(Math.min(1, s + 0.012), tempTractorAhead);
 
-    tractor.position.copy(tempTractorPos);
-    tractor.lookAt(tempTractorAhead);
-    tractorWorldPosRef.current.copy(tempTractorPos);
+      tractor.position.copy(tempTractorPos);
+      tractor.lookAt(tempTractorAhead);
+      tractorWorldPosRef.current.copy(tempTractorPos);
 
-    tempForward.subVectors(tempTractorAhead, tempTractorPos).normalize();
-    truckHeadingRef.current = Math.atan2(tempForward.x, tempForward.z);
+      tempForward.subVectors(tempTractorAhead, tempTractorPos).normalize();
+      truckHeadingRef.current = Math.atan2(tempForward.x, tempForward.z);
 
-    // Fifth-wheel hitch world position (-1.35 along tractor local Z)
-    tempHitchWorld
-      .copy(tempTractorPos)
-      .addScaledVector(tempForward, -1.35);
+      // Fifth-wheel hitch world position (-1.35 along tractor local Z)
+      tempHitchWorld.copy(tempTractorPos).addScaledVector(tempForward, -1.35);
 
-    const trailerSpanS = 6.6 / CORRIDOR_LENGTH;
-    const rearS = Math.max(0.001, s - trailerSpanS);
-    CORRIDOR_CURVE.getPointAt(rearS, tempTrailerRear);
+      const trailerSpanS = 6.6 / CORRIDOR_LENGTH;
+      const rearS = Math.max(0.001, s - trailerSpanS);
+      CORRIDOR_CURVE.getPointAt(rearS, tempTrailerRear);
 
-    trailer.position.copy(tempHitchWorld);
-    trailer.lookAt(
-      tempHitchWorld.x * 2 - tempTrailerRear.x,
-      tempHitchWorld.y,
-      tempHitchWorld.z * 2 - tempTrailerRear.z
-    );
-    trailer.updateMatrixWorld(true);
+      trailer.position.copy(tempHitchWorld);
+      trailer.lookAt(
+        tempHitchWorld.x * 2 - tempTrailerRear.x,
+        tempHitchWorld.y,
+        tempHitchWorld.z * 2 - tempTrailerRear.z,
+      );
 
-    // Read exact world position of the passenger-side cargo bay anchor
-    if (cargoAnchorRef.current) {
-      cargoAnchorRef.current.getWorldPosition(cargoBayWorldPosRef.current);
-    }
+      // Read exact world position of the passenger-side cargo bay anchor
+      if (cargoAnchorRef.current) {
+        cargoAnchorRef.current.updateWorldMatrix(true, false);
+        cargoAnchorRef.current.getWorldPosition(cargoBayWorldPosRef.current);
+      }
 
-    // Animate hinged passenger-side cargo locker door cleanly (swings outward toward -X/+Z)
-    if (cargoDoorRef.current) {
-      const openFactor = getCargoDoorOpenFactor(p);
-      cargoDoorRef.current.rotation.z = -openFactor * (Math.PI * 0.48);
-    }
+      // Animate hinged passenger-side cargo locker door cleanly (swings outward toward -X/+Z)
+      if (cargoDoorRef.current) {
+        const openFactor = getCargoDoorOpenFactor(p);
+        cargoDoorRef.current.rotation.z = -openFactor * (Math.PI * 0.48);
+      }
 
-    // Rotate all 18 wheels proportionally to road distance
-    const wheelAngle = (s * CORRIDOR_LENGTH) / WHEEL_RADIUS;
-    for (const wheel of wheelRefs.current) {
-      if (wheel) wheel.rotation.x = wheelAngle;
+      // Rotate all 18 wheels proportionally to road distance
+      const wheelAngle = (s * CORRIDOR_LENGTH) / WHEEL_RADIUS;
+      for (const wheel of wheelRefs.current) {
+        if (wheel) wheel.rotation.x = wheelAngle;
+      }
+
+      // Show PrixPack branding on the trailer body only on the 1st frame, fading out as the journey begins
+      const decalOpacity = 1 - smoothstep(0.015, 0.08, p);
+      if (prixPackDecalRef.current && prixPackDecalMatRef.current) {
+        prixPackDecalRef.current.visible = decalOpacity > 0.01;
+        prixPackDecalMatRef.current.opacity = decalOpacity;
+      }
+      if (heroRimLightRef.current) {
+        heroRimLightRef.current.intensity = decalOpacity * (isMobile ? 4.5 : 7.0);
+      }
     }
 
     // Dynamic brake light brightness
@@ -213,7 +237,7 @@ export function SemiTruckModel({
         brakeLeftMatRef.current.emissiveIntensity,
         targetEmissive,
         8,
-        delta
+        delta,
       );
     }
     if (brakeRightMatRef.current) {
@@ -221,7 +245,7 @@ export function SemiTruckModel({
         brakeRightMatRef.current.emissiveIntensity,
         targetEmissive,
         8,
-        delta
+        delta,
       );
     }
   });
@@ -234,7 +258,7 @@ export function SemiTruckModel({
     idx: number,
     position: [number, number, number],
     isDual = false,
-    side: "left" | "right" = "left"
+    side: "left" | "right" = "left",
   ) => {
     const dir = side === "left" ? 1 : -1;
     return (
@@ -252,10 +276,7 @@ export function SemiTruckModel({
           <primitive object={materials.chassisMetal} attach="material" />
         </mesh>
         {isDual ? (
-          <mesh
-            position={[-dir * 0.28, 0, 0]}
-            rotation={[0, 0, Math.PI / 2]}
-          >
+          <mesh position={[-dir * 0.28, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.24, 18]} />
             <primitive object={materials.rubber} attach="material" />
           </mesh>
@@ -353,6 +374,24 @@ export function SemiTruckModel({
             </mesh>
             <mesh>
               <boxGeometry args={[0.07, 0.34, 0.14]} />
+              <primitive object={materials.chrome} attach="material" />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Articulated cab doors (driver/passenger gates) + chrome handles */}
+        {[1, -1].map((sign) => (
+          <group key={`door-${sign}`}>
+            <mesh position={[sign * 0.884, 1.48, 0.28]}>
+              <boxGeometry args={[0.012, 1.15, 0.78]} />
+              <primitive object={materials.chassisMetal} attach="material" />
+            </mesh>
+            <mesh position={[sign * 0.892, 1.48, 0.28]}>
+              <boxGeometry args={[0.01, 1.11, 0.74]} />
+              <primitive object={materials.cabPaint} attach="material" />
+            </mesh>
+            <mesh position={[sign * 0.902, 1.38, 0.04]}>
+              <boxGeometry args={[0.02, 0.045, 0.14]} />
               <primitive object={materials.chrome} attach="material" />
             </mesh>
           </group>
@@ -465,6 +504,40 @@ export function SemiTruckModel({
           <boxGeometry args={[0.012, 0.07, 4.4]} />
           <primitive object={materials.accentGreen} attach="material" />
         </mesh>
+
+        {/* Opening-frame PrixPack branding on passenger-side trailer wall (fades out on scroll) */}
+        {decals.prixPackDecalTex ? (
+          <mesh
+            ref={prixPackDecalRef}
+            position={[-0.928, 2.64, -3.45]}
+            rotation={[0, -Math.PI / 2, 0]}
+          >
+            <planeGeometry args={[4.6, 1.15]} />
+            <meshStandardMaterial
+              ref={prixPackDecalMatRef}
+              map={decals.prixPackDecalTex}
+              emissiveMap={decals.prixPackDecalTex}
+              emissive="#ffffff"
+              emissiveIntensity={0.65}
+              transparent
+              depthWrite={false}
+              polygonOffset
+              polygonOffsetFactor={-2}
+              roughness={0.35}
+              metalness={0.15}
+            />
+          </mesh>
+        ) : null}
+
+        {/* Broad 1st-frame studio fill light evenly illuminating trailer, storage bay & cab */}
+        <pointLight
+          ref={heroRimLightRef}
+          position={[-6.5, 3.6, -2.8]}
+          color="#d8f5e3"
+          intensity={isMobile ? 4.5 : 7.0}
+          distance={20}
+          decay={2}
+        />
 
         {/* Exterior structural trailer wall ribs catching streetlamp reflections */}
         {[-6.2, -4.85, -3.5, -2.15, -0.8].map((zPos, i) => (
