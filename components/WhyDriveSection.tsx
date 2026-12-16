@@ -44,7 +44,7 @@ export function WhyDriveSection() {
       aria-labelledby="why-drive-heading"
       className="scroll-mt-20 overflow-x-clip border-b border-border"
     >
-      <div className="mx-auto max-w-[1280px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-10 lg:py-22">
+      <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-22">
         <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left column: heading, copy & CTA */}
           <div className="lg:col-span-5">
@@ -74,7 +74,7 @@ export function WhyDriveSection() {
 
           {/* Right column: icon-and-divider benefit list */}
           <div className="lg:col-span-7">
-            <ul className="divide-y divide-border border-y border-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-y-0 lg:block lg:divide-y lg:border-y">
+            <ul className="divide-y divide-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 lg:block lg:divide-y">
               {DRIVER_BENEFITS.map(({ title, description, Icon }, index) => (
                 <motion.li
                   key={title}

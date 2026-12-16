@@ -8,27 +8,25 @@ export function Footer() {
   return (
     <footer className="bg-background">
       {/* Stronger Closing CTA inspired by Design 1 */}
-      <div className="border-b border-border">
-        <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-20">
-          <Reveal
-            y={12}
-            duration={0.44}
-            className="flex flex-col items-stretch justify-between gap-6 rounded-2xl border border-signal-bright/25 bg-[#0D1611] p-6 sm:flex-row sm:items-center sm:p-8 lg:p-10"
-          >
-            <div className="max-w-xl">
-              <h2 className="font-display text-[1.625rem] font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-[2rem] lg:text-[2.25rem]">
-                Be among the first to drive with PrixPack.
-              </h2>
-              <p className="mt-2.5 text-base leading-[1.6] text-[#C5D0C9]">
-                Join the driver list and stay informed as we prepare to launch.
-              </p>
-            </div>
-            <DriverOnboardingLink
-              variant="primary"
-              className="min-h-[48px] w-full shrink-0 sm:w-auto"
-            />
-          </Reveal>
-        </div>
+      <div className="border-b border-border py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-20">
+        <Reveal
+          y={12}
+          duration={0.44}
+          className="mx-auto flex max-w-[1440px] flex-col items-stretch justify-between gap-6 rounded-2xl border border-signal-bright/25 bg-[#0D1611] p-6 sm:flex-row sm:items-center sm:p-8 lg:p-10"
+        >
+          <div className="max-w-xl">
+            <h2 className="font-display text-[1.625rem] font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-[2rem] lg:text-[2.25rem]">
+              Be among the first to drive with PrixPack.
+            </h2>
+            <p className="mt-2.5 text-base leading-[1.6] text-[#C5D0C9]">
+              Join the driver list and stay informed as we prepare to launch.
+            </p>
+          </div>
+          <DriverOnboardingLink
+            variant="primary"
+            className="min-h-[48px] w-full shrink-0 sm:w-auto"
+          />
+        </Reveal>
       </div>
 
       {/* Footer branding, PrixTrip association & verified navigation */}
@@ -49,7 +47,8 @@ export function Footer() {
             </div>
           </Link>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            From the team behind PrixTrip, the free trucker app. Coming soon – not live yet.
+            From the team behind PrixTrip, the free trucker app.
+            <span className="block">Coming soon – not live yet.</span>
           </p>
         </div>
 
@@ -66,12 +65,6 @@ export function Footer() {
               {item.label}
             </a>
           ))}
-          <Link
-            href="/driver-list"
-            className="inline-flex min-h-[44px] items-center text-sm font-medium text-signal-secondary transition-colors hover:text-signal-bright"
-          >
-            Driver list
-          </Link>
         </nav>
       </div>
     </footer>

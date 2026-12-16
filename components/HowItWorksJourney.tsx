@@ -397,7 +397,7 @@ export function HowItWorksJourney() {
                 <div
                   aria-hidden={!hasScrolled || heroRevealed}
                   className={cn(
-                    "w-full max-w-[260px] overflow-hidden rounded-xl border border-border bg-[#080A09]/92 shadow-lg transition-[opacity,transform] duration-500 ease-out sm:max-w-[304px]",
+                    "w-full max-w-[280px] overflow-hidden rounded-xl border border-border bg-[#080A09]/92 shadow-lg transition-[opacity,transform] duration-500 ease-out sm:max-w-[336px]",
                     !hasScrolled || heroRevealed
                       ? "pointer-events-none -translate-y-2 opacity-0"
                       : "pointer-events-auto translate-y-0 opacity-100",
@@ -411,7 +411,7 @@ export function HowItWorksJourney() {
                   >
                     <div className="min-w-0">
                       <p className="text-[11px] font-medium tracking-wide text-muted-foreground">
-                        Delivery Status
+                        Delivery Flow
                       </p>
                       <p className="truncate font-display text-sm font-semibold text-signal sm:text-[15px]">
                         {currentStage.title}
@@ -437,7 +437,7 @@ export function HowItWorksJourney() {
                   {isStatusExpanded ? (
                     <div
                       role="tablist"
-                      aria-label="Delivery status milestones"
+                      aria-label="Delivery flow milestones"
                       className="border-t border-border/80 bg-[#111512]/88 px-4 py-2.5"
                     >
                       {JOURNEY_STAGES.map((stage, index) => {
@@ -465,7 +465,7 @@ export function HowItWorksJourney() {
                             role="tab"
                             aria-selected={stage.id === activeStage}
                             onClick={() => jumpToStage(stage)}
-                            className="group relative flex w-full items-start gap-3 py-1.5 text-left focus-visible:outline-none"
+                            className="group relative flex w-full items-stretch gap-3 py-1 text-left focus-visible:outline-none"
                           >
                             {/* Milestone node + connecting rail */}
                             <div className="relative flex w-5 shrink-0 flex-col items-center pt-0.5">
@@ -489,7 +489,7 @@ export function HowItWorksJourney() {
                                 <span
                                   aria-hidden="true"
                                   className={cn(
-                                    "mt-1 h-5 w-px",
+                                    "my-1 w-px flex-1 min-h-4",
                                     isCompleted
                                       ? "bg-signal/45"
                                       : "bg-white/[0.12]",
@@ -499,7 +499,7 @@ export function HowItWorksJourney() {
                             </div>
 
                             {/* Milestone label + status */}
-                            <div className="min-w-0 flex-1 pb-0.5">
+                            <div className="min-w-0 flex-1 pb-2.5">
                               <p
                                 className={cn(
                                   "truncate text-[13px] leading-tight transition-colors",
@@ -511,7 +511,12 @@ export function HowItWorksJourney() {
                                 )}
                               >
                                 {stage.title}
-                              </p>
+                              </p>{" "}
+                              {isCurrent || isFinalActive ? (
+                                <p className="mt-1.5 text-[11px] leading-relaxed text-[#C5D0C9]">
+                                  {stage.description}
+                                </p>
+                              ) : null}
                               <p
                                 className={cn(
                                   "mt-0.5 text-[11px] leading-tight",
@@ -567,24 +572,6 @@ export function HowItWorksJourney() {
                       />
                     </div>
                   </div>
-                </div>
-
-                {/* Stage caption box (hidden on 1st frame, fades in once user scrolls) */}
-                <div
-                  aria-hidden={!hasScrolled || heroRevealed}
-                  className={cn(
-                    "max-w-xl rounded-lg border border-border/80 bg-[#080A09]/90 px-4 py-2.5 transition-[opacity,transform] duration-500 ease-out sm:px-5 sm:py-3",
-                    !hasScrolled || heroRevealed
-                      ? "pointer-events-none translate-y-2 opacity-0"
-                      : "translate-y-0 opacity-100",
-                  )}
-                >
-                  <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                    <span className="font-medium text-foreground">
-                      {currentStage.title}:
-                    </span>{" "}
-                    {currentStage.description}
-                  </p>
                 </div>
 
                 {/* Hairline route progress bar (mutated directly by ScrollTrigger) */}

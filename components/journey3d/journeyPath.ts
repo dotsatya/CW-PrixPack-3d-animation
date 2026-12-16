@@ -109,21 +109,21 @@ export const JOURNEY_STAGES: readonly JourneyStageInfo[] = [
     id: 2,
     title: "Picked Up",
     description:
-      "01 — Package handoff: your shipment meets the driver at the first truck stop.",
+      "Your shipment meets the driver at the first truck stop.",
     scrollTarget: 0.24,
   },
   {
     id: 3,
     title: "In Transit",
     description:
-      "02 — Already on the way: your package moves along an active highway route.",
+      "Your package moves along an active highway route.",
     scrollTarget: 0.52,
   },
   {
     id: 4,
     title: "Delivered",
     description:
-      "03 — Destination handoff: delivered at the receiving truck stop before the driver continues along the route.",
+      "Delivered at the receiving truck stop before the driver continues along the route.",
     scrollTarget: 0.83,
     isFinal: true,
   },

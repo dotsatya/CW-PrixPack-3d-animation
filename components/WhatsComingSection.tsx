@@ -58,7 +58,7 @@ export function WhatsComingSection() {
 
           {/* Right column: icon-and-divider milestone list */}
           <div className="lg:col-span-7">
-            <ol className="divide-y divide-border border-y border-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-y-0 lg:block lg:divide-y lg:border-y">
+            <ol className="divide-y divide-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 lg:block lg:divide-y">
               {PRELAUNCH_MILESTONES.map(
                 ({ title, description, Icon }, index) => (
                   <motion.li

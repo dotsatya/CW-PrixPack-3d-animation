@@ -64,7 +64,7 @@ export function HowItWorksSection() {
 
           {/* Right column: 4 numbered steps with icons */}
           <div className="lg:col-span-7">
-            <ol className="divide-y divide-border/60 border-b border-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-b-0 lg:block lg:divide-y lg:border-b">
+            <ol className="divide-y divide-border/60 md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 lg:block lg:divide-y">
               {HOW_IT_WORKS_STEPS.map(
                 ({ number, title, description, Icon }, index) => (
                   <motion.li

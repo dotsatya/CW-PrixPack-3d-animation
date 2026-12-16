@@ -20,24 +20,28 @@ export interface FaqItem {
  */
 export const CLIENT_FAQ_ITEMS: readonly FaqItem[] = [
   {
-    id: "is-prixpack-live",
-    question: "Is PrixPack live right now?",
-    answer: "Draft question — approved answer pending client confirmation.",
+    id: "demo-1",
+    question: "Demo question 1 — Placeholder FAQ title?",
+    answer:
+      "Demo answer 1 — This is a placeholder demo answer that will be replaced with client-approved details.",
   },
   {
-    id: "how-does-prixpack-work",
-    question: "How does PrixPack work?",
-    answer: "Draft question — approved answer pending client confirmation.",
+    id: "demo-2",
+    question: "Demo question 2 — Placeholder FAQ title?",
+    answer:
+      "Demo answer 2 — This is a placeholder demo answer that will be replaced with client-approved details.",
   },
   {
-    id: "who-can-drive",
-    question: "Who can drive with PrixPack?",
-    answer: "Draft question — approved answer pending client confirmation.",
+    id: "demo-3",
+    question: "Demo question 3 — Placeholder FAQ title?",
+    answer:
+      "Demo answer 3 — This is a placeholder demo answer that will be replaced with client-approved details.",
   },
   {
-    id: "pickup-dropoff-locations",
-    question: "Where do package pickups and drop-offs take place?",
-    answer: "Draft question — approved answer pending client confirmation.",
+    id: "demo-4",
+    question: "Demo question 4 — Placeholder FAQ title?",
+    answer:
+      "Demo answer 4 — This is a placeholder demo answer that will be replaced with client-approved details.",
   },
 ];
 
