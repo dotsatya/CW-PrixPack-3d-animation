@@ -297,6 +297,7 @@ export function HowItWorksJourney() {
                     onClick={() => jumpToStage(stage)}
                     className={cn(
                       "pp-pressable flex min-h-[56px] flex-col items-start justify-center gap-1 bg-surface-1 px-4 py-3 text-left transition-colors",
+                      stage.id === 4 && "col-span-2 sm:col-span-1",
                       isSelected ? "bg-surface-2" : "hover:bg-surface-2/60",
                     )}
                   >
@@ -611,8 +612,8 @@ export function HowItWorksJourney() {
                 className="pointer-events-none hidden absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#060807] via-[#060807]/70 to-transparent lg:block"
               />
 
-              <div className="relative mx-auto flex w-full max-w-[1440px] flex-col gap-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-6 sm:px-8 sm:pb-7 lg:gap-8 lg:px-12 lg:py-8">
-                <div className="grid grid-cols-1 items-end gap-5 sm:grid-cols-12 sm:gap-6 lg:gap-10">
+              <div className="relative mx-auto flex max-h-full w-full max-w-[1440px] flex-col gap-4 overflow-y-auto pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-5 sm:px-8 sm:pb-7 lg:gap-7 lg:px-12 lg:py-8">
+                <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-12 sm:gap-6 lg:gap-10">
                   <div className="flex max-w-[540px] flex-col gap-2.5 sm:col-span-7 sm:gap-3.5 lg:col-span-6 lg:gap-5">
                     {/* Prelaunch status indicator */}
                     <div className="inline-flex w-fit items-center gap-2 rounded-full border border-signal-bright/30 bg-surface-2/90 px-3 py-1 backdrop-blur-sm sm:gap-2.5 sm:px-3.5 sm:py-1.5">
@@ -628,7 +629,7 @@ export function HowItWorksJourney() {
                     {/* Approved hero headline */}
                     <h1
                       id="hero-headline"
-                      className="font-display text-[1.85rem] font-semibold leading-[1.06] tracking-[-0.03em] text-balance text-foreground sm:text-[2.75rem] lg:text-[3.5rem]"
+                      className="font-display text-[2rem] font-semibold leading-[1.06] tracking-[-0.03em] text-balance text-foreground sm:text-[2.625rem] md:text-[2.875rem] lg:text-[3.5rem]"
                     >
                       From anytime{" "}
                       <span className="block text-signal-bright">
@@ -639,7 +640,7 @@ export function HowItWorksJourney() {
                     {/* Mount point: inject client-supplied shipper qualification questions here once supplied */}
 
                     {/* Service explanation */}
-                    <p className="max-w-[54ch] text-[0.875rem] leading-[1.52] text-[#C5D0C9] sm:text-[1rem] sm:leading-[1.6] lg:text-[1.0625rem]">
+                    <p className="max-w-[54ch] text-[0.9375rem] leading-[1.58] text-[#C5D0C9] sm:text-[1rem] sm:leading-[1.6] lg:text-[1.0625rem]">
                       Rush and after-hours packages moving through active
                       highway freight—handed off directly with verified truck
                       drivers at truck stops, so urgent shipments keep rolling
@@ -650,7 +651,7 @@ export function HowItWorksJourney() {
                     <div className="grid grid-cols-1 gap-2.5 pt-0.5 min-[430px]:grid-cols-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:pt-1">
                       <DriverOnboardingLink
                         variant="primary"
-                        className="min-h-[44px] w-full text-[13px] sm:min-h-[48px] sm:w-auto sm:text-sm"
+                        className="w-full text-[13px] sm:w-auto sm:text-sm"
                       />
 
                       <button
@@ -658,7 +659,7 @@ export function HowItWorksJourney() {
                         onClick={() =>
                           window.scrollTo({ top: 0, behavior: "smooth" })
                         }
-                        className="pp-pressable group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 text-[13px] font-medium text-foreground backdrop-blur-sm active:bg-white/[0.09] hover:border-signal-bright/45 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright sm:min-h-[48px] sm:w-auto sm:px-6 sm:text-sm"
+                        className="pp-pressable group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 text-[13px] font-medium text-foreground backdrop-blur-sm active:bg-white/[0.09] hover:border-signal-bright/45 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright sm:w-auto sm:px-6 sm:text-sm"
                       >
                         <CirclePlay
                           className="size-4 text-signal-bright transition-colors"

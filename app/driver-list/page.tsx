@@ -4,9 +4,14 @@ import { BrandMark } from "@/components/BrandMark";
 import { DRIVER_ONBOARDING_DESTINATION } from "@/lib/prixpack-config";
 
 export const metadata: Metadata = {
-  title: "Join the Driver List — PrixPack Prelaunch",
+  title: "Join the Driver List",
   description:
     "Prelaunch driver onboarding destination for PrixPack by PrixTrip.",
+  openGraph: {
+    title: "Join the Driver List | PrixPack",
+    description:
+      "Prelaunch driver onboarding destination for PrixPack by PrixTrip.",
+  },
 };
 
 /**
@@ -21,7 +26,7 @@ export default function DriverListPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="border-b border-border bg-background/85 pt-[env(safe-area-inset-top,0px)]">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 lg:px-12">
           <Link
             href="/"
             className="inline-flex min-h-[44px] items-center gap-2.5 rounded-md py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright"
@@ -41,8 +46,8 @@ export default function DriverListPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 pt-10 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] sm:px-8 sm:py-16">
-        <div className="rounded-2xl border border-border bg-surface-1 p-6 sm:p-10">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center pt-10 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12">
+        <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border bg-surface-1 p-6 sm:p-10">
           <div className="inline-flex items-center gap-2.5 rounded-full border border-signal-bright/30 bg-surface-2 px-3 py-1">
             <span className="size-2 rounded-full bg-signal" aria-hidden="true" />
             <span className="text-xs font-medium text-foreground">

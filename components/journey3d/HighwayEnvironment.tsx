@@ -230,8 +230,8 @@ const HERO_BAY_SPOT = HERO_TRACTOR_POS.clone()
   .addScaledVector(HERO_CURB, 1.55)
   .setY(0.02);
 const HERO_SHOWCASE_POS = HERO_TRACTOR_POS.clone()
-  .addScaledVector(HERO_FWD, -1.55)
-  .addScaledVector(HERO_CURB, 1.85)
+  .addScaledVector(HERO_FWD, -0.45)
+  .addScaledVector(HERO_CURB, 1.95)
   .setY(0.02);
 
 const HERO_BACK_YAW = Math.atan2(-HERO_FWD.x, -HERO_FWD.z);
@@ -246,9 +246,9 @@ const HERO_VISITOR_YAW = Math.atan2(
 );
 
 const HERO_KEY_LIGHT_POS = HERO_TRACTOR_POS.clone()
-  .addScaledVector(HERO_FWD, 0.6)
-  .addScaledVector(HERO_CURB, 5.2)
-  .setY(4.7);
+  .addScaledVector(HERO_FWD, 0.2)
+  .addScaledVector(HERO_CURB, 4.5)
+  .setY(3.8);
 
 function lerpAngle(a: number, b: number, t: number): number {
   let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -2191,9 +2191,9 @@ export function HighwayEnvironment({
           HERO_KEY_LIGHT_POS.z,
         ]}
         color="#fff1da"
-        intensity={isMobile ? 34 : 48}
-        distance={26}
-        decay={1.8}
+        intensity={isMobile ? 52 : 76}
+        distance={32}
+        decay={1.5}
       />
     </group>
   );

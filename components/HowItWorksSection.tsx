@@ -50,11 +50,11 @@ export function HowItWorksSection() {
             <Reveal y={12} duration={0.44} className="lg:sticky lg:top-24">
               <h2
                 id="how-it-works-steps-heading"
-                className="font-display text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-[2.125rem] lg:text-[2.375rem]"
+                className="font-display text-[1.625rem] font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-[2rem] lg:text-[2.375rem]"
               >
                 How it works
               </h2>
-              <p className="mt-3 max-w-[46ch] text-base leading-[1.6] text-muted-foreground sm:mt-4">
+              <p className="mt-2.5 max-w-[46ch] text-[0.9375rem] leading-[1.6] text-muted-foreground sm:mt-3.5 sm:text-base sm:leading-[1.62]">
                 Four straightforward steps built around truck-stop handoffs
                 along active highway routes.
               </p>
@@ -82,18 +82,18 @@ export function HowItWorksSection() {
                       delay: shouldReduceMotion ? 0 : STEP_DELAYS[index],
                       ease: REVEAL_EASE,
                     }}
-                    className="group flex items-start gap-4 py-5 sm:py-6 md:rounded-2xl md:border md:border-border md:bg-surface-1/60 md:p-5 lg:gap-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-6"
+                    className="group flex items-start gap-3.5 py-4.5 sm:gap-4 sm:py-5 md:rounded-2xl md:border md:border-border md:bg-surface-1/60 md:p-5 lg:gap-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-6"
                   >
-                    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-1 text-signal transition-colors duration-150 group-hover:border-signal/40">
+                    <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-1 text-signal transition-colors duration-150 group-hover:border-signal/40 sm:size-10">
                       <Icon className="size-4.5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-4">
-                        <h3 className="font-display text-lg font-semibold leading-snug tracking-[-0.015em] text-foreground sm:text-[1.1875rem]">
+                        <h3 className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.015em] text-foreground sm:text-[1.125rem] lg:text-[1.1875rem]">
                           {title}
                         </h3>
                       </div>
-                      <p className="mt-1.5 max-w-[56ch] text-[0.9375rem] leading-[1.58] text-muted-foreground sm:text-base">
+                      <p className="mt-1.5 max-w-[56ch] text-[0.9375rem] leading-[1.6] text-muted-foreground sm:text-base">
                         {description}
                       </p>
                     </div>

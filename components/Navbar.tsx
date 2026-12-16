@@ -31,7 +31,7 @@ export function Navbar() {
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-5 md:flex lg:gap-8"
+          className="hidden items-center gap-6 md:flex lg:gap-8"
         >
           {NAV_LINKS.map((item) => (
             <a
@@ -69,7 +69,7 @@ export function Navbar() {
       {mobileOpen ? (
         <div
           id="mobile-nav-panel"
-          className="border-t border-border bg-surface-1/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 backdrop-blur-md md:hidden"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border bg-surface-1/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3.5 backdrop-blur-md sm:px-8 md:hidden"
         >
           <nav aria-label="Mobile" className="flex flex-col gap-1">
             {NAV_LINKS.map((item) => (

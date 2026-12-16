@@ -8,25 +8,27 @@ export function Footer() {
   return (
     <footer className="bg-background">
       {/* Stronger Closing CTA inspired by Design 1 */}
-      <div className="border-b border-border py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-20">
-        <Reveal
-          y={12}
-          duration={0.44}
-          className="mx-auto flex max-w-[1440px] flex-col items-stretch justify-between gap-6 rounded-2xl border border-signal-bright/25 bg-[#0D1611] p-6 sm:flex-row sm:items-center sm:p-8 lg:p-10"
-        >
-          <div className="max-w-xl">
-            <h2 className="font-display text-[1.625rem] font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-[2rem] lg:text-[2.25rem]">
-              Be among the first to drive with PrixPack.
-            </h2>
-            <p className="mt-2.5 text-base leading-[1.6] text-[#C5D0C9]">
-              Join the driver list and stay informed as we prepare to launch.
-            </p>
-          </div>
-          <DriverOnboardingLink
-            variant="primary"
-            className="min-h-[48px] w-full shrink-0 sm:w-auto"
-          />
-        </Reveal>
+      <div className="border-b border-border">
+        <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-20">
+          <Reveal
+            y={12}
+            duration={0.44}
+            className="flex flex-col items-stretch justify-between gap-5 rounded-2xl border border-signal-bright/25 bg-[#0D1611] p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7 lg:p-10"
+          >
+            <div className="max-w-xl">
+              <h2 className="font-display text-[1.5rem] font-semibold leading-[1.18] tracking-[-0.025em] text-foreground sm:text-[1.875rem] lg:text-[2.25rem]">
+                Be among the first to drive with PrixPack.
+              </h2>
+              <p className="mt-2 text-[0.9375rem] leading-[1.6] text-[#C5D0C9] sm:mt-2.5 sm:text-base">
+                Join the driver list and stay informed as we prepare to launch.
+              </p>
+            </div>
+            <DriverOnboardingLink
+              variant="primary"
+              className="w-full shrink-0 sm:w-auto"
+            />
+          </Reveal>
+        </div>
       </div>
 
       {/* Footer branding, PrixTrip association & verified navigation */}

@@ -32,10 +32,10 @@ export function DriverOnboardingLink({
 
   const variantStyles = {
     primary:
-      "h-11 bg-signal px-6 text-sm font-semibold text-primary-foreground shadow-[0_12px_30px_-10px_rgba(34,197,94,0.6)] hover:bg-signal-bright",
+      "min-h-[48px] bg-signal px-6 text-sm font-semibold text-primary-foreground shadow-[0_12px_30px_-10px_rgba(34,197,94,0.6)] hover:bg-signal-bright sm:text-[0.9375rem]",
     outline:
-      "h-11 border border-white/15 bg-white/[0.04] px-6 text-sm text-foreground hover:border-signal-bright/45 hover:bg-white/[0.08]",
-    nav: "h-9 border border-signal-bright/40 bg-signal/10 px-4 text-xs font-medium tracking-tight text-foreground hover:border-signal-bright/70 hover:bg-signal/20 sm:text-sm",
+      "min-h-[48px] border border-white/15 bg-white/[0.04] px-6 text-sm text-foreground hover:border-signal-bright/45 hover:bg-white/[0.08] sm:text-[0.9375rem]",
+    nav: "min-h-[40px] border border-signal-bright/40 bg-signal/10 px-4 text-xs font-medium tracking-tight text-foreground hover:border-signal-bright/70 hover:bg-signal/20 sm:text-sm",
   }[variant];
 
   const icon = showIcon ? (

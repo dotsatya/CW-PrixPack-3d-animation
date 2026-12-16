@@ -20,7 +20,7 @@ export function HowItWorksGraphic() {
   return (
     <div
       aria-hidden="true"
-      className="relative mt-6 sm:mt-8"
+      className="relative mx-auto mt-6 w-full max-w-[540px] sm:mt-8 lg:mx-0"
     >
       {/* Soft ambient emerald glow that blends into the section background */}
       <div className="pointer-events-none absolute -inset-4 bg-[radial-gradient(ellipse_at_50%_45%,rgba(39,217,104,0.10),transparent_68%)]" />
