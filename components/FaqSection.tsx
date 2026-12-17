@@ -1,11 +1,4 @@
-"use client";
-
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { LazyFaqAccordion } from "@/components/LazyFaqAccordion";
 import { Reveal } from "@/components/Reveal";
 
 export interface FaqItem {
@@ -88,7 +81,7 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="scroll-mt-20 overflow-x-clip border-b border-border"
+      className="pp-lazy-section scroll-mt-20 overflow-x-clip border-b border-border"
     >
       <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-22">
         <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14">
@@ -342,22 +335,7 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
 
           <Reveal y={12} delay={0.06} duration={0.44} className="lg:col-span-7">
             {items.length > 0 ? (
-              <Accordion>
-                {items.map((item) => (
-                  <AccordionItem
-                    key={item.id}
-                    value={item.id}
-                    className="border-border"
-                  >
-                    <AccordionTrigger className="min-h-[52px] items-center gap-4 py-4 text-left font-display text-[0.9375rem] font-medium leading-snug text-foreground hover:no-underline hover:text-signal sm:py-5 sm:text-[1.0625rem]">
-                      {item.question}
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-4 text-[0.9375rem] leading-[1.62] text-muted-foreground sm:pb-5 sm:text-base">
-                      {item.answer}
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
+              <LazyFaqAccordion items={items} />
             ) : (
               <div className="rounded-2xl border border-border bg-surface-1 p-5 sm:p-7">
                 <p className="font-display text-lg font-medium text-foreground">

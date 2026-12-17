@@ -1,8 +1,14 @@
 "use client";
 
-import { Component, Suspense, useEffect, useRef, type ReactNode } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import {
+  Component,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { DeliveryPackage } from "./DeliveryPackage";
 import { HighwayEnvironment } from "./HighwayEnvironment";
@@ -12,9 +18,14 @@ import {
   getTruckSplineProgress,
   sampleTruckTrackingCamera,
 } from "./journeyPath";
+import {
+  createContactShadowTexture,
+  createStudioCubeTexture,
+} from "./proceduralTextures";
 
 interface JourneySceneCanvasProps {
   progressRef: React.MutableRefObject<number>;
+  invalidateRef?: React.MutableRefObject<(() => void) | null>;
   isActive: boolean;
   isMobile: boolean;
   onWebGLError?: () => void;
@@ -43,37 +54,77 @@ class SceneErrorBoundary extends Component<
 
 /**
  * Orchestrates one shared damped scroll progress value and synchronized
- * truck-tracking camera rig so truck, package, bay door, route filament,
- * and camera stay 100% locked together without lag or clipping.
+ * truck-tracking camera rig under `frameloop="demand"`. Only schedules the next
+ * frame while scroll damping, camera damping, or brake light transitions remain active.
  */
 function SynchronizedJourneyRig({
   progressRef,
+  invalidateRef,
+  isActive,
   isMobile,
-  onReady,
+  mountEnvironment,
+  sceneReady,
 }: {
   progressRef: React.MutableRefObject<number>;
+  invalidateRef?: React.MutableRefObject<(() => void) | null>;
+  isActive: boolean;
   isMobile: boolean;
-  onReady?: () => void;
+  mountEnvironment: boolean;
+  sceneReady: boolean;
 }) {
+  const invalidate = useThree((s) => s.invalidate);
   const dampedProgressRef = useRef(0);
+  const brakeSettlingRef = useRef(false);
   const tractorWorldPosRef = useRef(
     CORRIDOR_CURVE.getPointAt(getTruckSplineProgress(0)),
   );
   const cargoBayWorldPosRef = useRef(new THREE.Vector3(-16.1, 0.72, -1.8));
   const driverHandsWorldPosRef = useRef(new THREE.Vector3(-16.9, 1.04, -0.55));
-  const receiverHandsWorldPosRef = useRef(new THREE.Vector3(32.22, 1.06, -0.15));
+  const receiverHandsWorldPosRef = useRef(
+    new THREE.Vector3(32.22, 1.06, -0.15),
+  );
   const truckHeadingRef = useRef(Math.PI / 2);
 
   const desiredPos = useRef(new THREE.Vector3());
   const desiredLook = useRef(new THREE.Vector3());
   const currentLook = useRef(new THREE.Vector3());
   const initialized = useRef(false);
-  const readyReported = useRef(false);
+
+  const sharedTextures = useMemo(() => {
+    if (typeof document === "undefined") {
+      return { contactShadowTex: null, studioCubeTex: null };
+    }
+    return {
+      contactShadowTex: createContactShadowTexture(),
+      studioCubeTex: createStudioCubeTexture(),
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      sharedTextures.contactShadowTex?.dispose();
+      sharedTextures.studioCubeTex?.dispose();
+    };
+  }, [sharedTextures]);
+
+  useEffect(() => {
+    if (invalidateRef) {
+      invalidateRef.current = invalidate;
+      return () => {
+        invalidateRef.current = null;
+      };
+    }
+  }, [invalidate, invalidateRef]);
+
+  useEffect(() => {
+    if (isActive && sceneReady) {
+      invalidate();
+    }
+  }, [isActive, sceneReady, invalidate]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
 
-    // Single damped scroll progress shared identically by truck, package, door, route & camera
     dampedProgressRef.current = THREE.MathUtils.damp(
       dampedProgressRef.current,
       progressRef.current,
@@ -96,6 +147,9 @@ function SynchronizedJourneyRig({
       currentLook.current.copy(desiredLook.current);
       state.camera.lookAt(currentLook.current);
       initialized.current = true;
+      if (Math.abs(dampedProgressRef.current - progressRef.current) > 1e-4) {
+        state.invalidate();
+      }
       return;
     }
 
@@ -139,25 +193,41 @@ function SynchronizedJourneyRig({
 
     state.camera.lookAt(currentLook.current);
 
-    if (!readyReported.current) {
-      readyReported.current = true;
-      onReady?.();
+    const progressDiff = Math.abs(
+      dampedProgressRef.current - progressRef.current,
+    );
+    const posDiff = desiredPos.current.distanceToSquared(state.camera.position);
+    const lookDiff = desiredLook.current.distanceToSquared(currentLook.current);
+
+    if (
+      progressDiff > 1e-4 ||
+      posDiff > 1e-5 ||
+      lookDiff > 1e-5 ||
+      brakeSettlingRef.current
+    ) {
+      state.invalidate();
     }
   });
 
   return (
     <>
-      <HighwayEnvironment
-        dampedProgressRef={dampedProgressRef}
-        driverHandsWorldPosRef={driverHandsWorldPosRef}
-        receiverHandsWorldPosRef={receiverHandsWorldPosRef}
-        isMobile={isMobile}
-      />
+      {mountEnvironment ? (
+        <HighwayEnvironment
+          dampedProgressRef={dampedProgressRef}
+          driverHandsWorldPosRef={driverHandsWorldPosRef}
+          receiverHandsWorldPosRef={receiverHandsWorldPosRef}
+          contactShadowTex={sharedTextures.contactShadowTex}
+          isMobile={isMobile}
+        />
+      ) : null}
       <SemiTruckModel
         dampedProgressRef={dampedProgressRef}
         cargoBayWorldPosRef={cargoBayWorldPosRef}
         tractorWorldPosRef={tractorWorldPosRef}
         truckHeadingRef={truckHeadingRef}
+        contactShadowTex={sharedTextures.contactShadowTex}
+        envMap={sharedTextures.studioCubeTex}
+        brakeSettlingRef={brakeSettlingRef}
         isMobile={isMobile}
       />
       <DeliveryPackage
@@ -171,14 +241,73 @@ function SynchronizedJourneyRig({
   );
 }
 
+/**
+ * Yields across animation frames after the full scene mounts so PMREM setup and
+ * `renderer.compileAsync` compile all shaders asynchronously on the GPU process
+ * (`KHR_parallel_shader_compile`) before rendering Frame 1.
+ */
+function SceneAsyncWarmup({
+  mountEnvironment,
+  setMountEnvironment,
+  onCompiled,
+}: {
+  mountEnvironment: boolean;
+  setMountEnvironment: (v: boolean) => void;
+  onCompiled: () => void;
+}) {
+  const { gl, scene, camera, invalidate } = useThree();
+  const startedEnvRef = useRef(false);
+  const compiledRef = useRef(false);
+
+  useEffect(() => {
+    if (startedEnvRef.current) return;
+    startedEnvRef.current = true;
+    const raf = window.requestAnimationFrame(() => {
+      setMountEnvironment(true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [setMountEnvironment]);
+
+  useEffect(() => {
+    if (!mountEnvironment || compiledRef.current) return;
+    compiledRef.current = true;
+    let cancelled = false;
+
+    const raf = window.requestAnimationFrame(async () => {
+      if (cancelled) return;
+      try {
+        if (typeof gl.compileAsync === "function") {
+          await gl.compileAsync(scene, camera);
+        }
+      } catch {
+        // Fallback: next invalidate() compiles synchronously if driver rejects compileAsync
+      }
+      if (!cancelled) {
+        onCompiled();
+        invalidate();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+    };
+  }, [mountEnvironment, gl, scene, camera, invalidate, onCompiled]);
+
+  return null;
+}
+
 export function JourneySceneCanvas({
   progressRef,
+  invalidateRef,
   isActive,
   isMobile,
   onWebGLError,
   onReady,
 }: JourneySceneCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [mountEnvironment, setMountEnvironment] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -191,18 +320,29 @@ export function JourneySceneCanvas({
     el.addEventListener("webglcontextcreationerror", handleContextLost, true);
     return () => {
       el.removeEventListener("webglcontextlost", handleContextLost, true);
-      el.removeEventListener("webglcontextcreationerror", handleContextLost, true);
+      el.removeEventListener(
+        "webglcontextcreationerror",
+        handleContextLost,
+        true,
+      );
     };
   }, [onWebGLError]);
+
+  const handleCompiled = () => {
+    setSceneReady(true);
+    onReady?.();
+  };
 
   return (
     <div ref={containerRef} className="h-full w-full">
       <SceneErrorBoundary onError={onWebGLError}>
         <Canvas
-          shadows={isMobile ? false : true}
+          shadows={!isMobile}
           dpr={isMobile ? [1, 1.1] : [1, 1.15]}
-          frameloop={isActive ? "always" : "never"}
-          onCreated={() => onReady?.()}
+          frameloop={!sceneReady ? "never" : isActive ? "demand" : "never"}
+          onCreated={({ gl }) => {
+            gl.debug.checkShaderErrors = false;
+          }}
           camera={{
             position: [-26, 4.2, -1],
             fov: isMobile ? 54 : 42,
@@ -214,14 +354,14 @@ export function JourneySceneCanvas({
             powerPreference: "high-performance",
           }}
         >
-          <color attach="background" args={["#070b12"]} />
-          <fogExp2 attach="fog" args={["#0e1620", isMobile ? 0.015 : 0.0135]} />
+          <color attach="background" args={["#0a1019"]} />
+          <fogExp2 attach="fog" args={["#121c28", isMobile ? 0.014 : 0.0125]} />
 
-          <hemisphereLight args={["#9ab0c7", "#11171b", 0.95]} />
+          <hemisphereLight args={["#b0c4d9", "#1a2227", 1.18]} />
           <directionalLight
             position={[14, 24, 18]}
-            intensity={2.35}
-            color="#f2f6f3"
+            intensity={2.6}
+            color="#f5f8f6"
             castShadow={!isMobile}
             shadow-mapSize={[512, 512]}
             shadow-camera-left={-42}
@@ -232,44 +372,23 @@ export function JourneySceneCanvas({
           />
           <directionalLight
             position={[20, 9, -20]}
-            intensity={0.85}
-            color="#a0ddaf"
+            intensity={0.8}
+            color="#d6e2dc"
           />
 
-          <Suspense fallback={null}>
-            <Environment resolution={128}>
-              <Lightformer
-                form="rect"
-                intensity={2.2}
-                color="#e4ece7"
-                position={[0, 12, 6]}
-                rotation={[Math.PI / 2, 0, 0]}
-                scale={[28, 8, 1]}
-              />
-              <Lightformer
-                form="rect"
-                intensity={0.9}
-                color="#a0ddaf"
-                position={[-16, 4, -12]}
-                rotation={[0, Math.PI / 4, 0]}
-                scale={[12, 3, 1]}
-              />
-              <Lightformer
-                form="rect"
-                intensity={0.8}
-                color="#ffe3b8"
-                position={[18, 4, -10]}
-                rotation={[0, -Math.PI / 4, 0]}
-                scale={[10, 3, 1]}
-              />
-            </Environment>
-
-            <SynchronizedJourneyRig
-              progressRef={progressRef}
-              isMobile={isMobile}
-              onReady={onReady}
-            />
-          </Suspense>
+          <SynchronizedJourneyRig
+            progressRef={progressRef}
+            invalidateRef={invalidateRef}
+            isActive={isActive}
+            isMobile={isMobile}
+            mountEnvironment={mountEnvironment}
+            sceneReady={sceneReady}
+          />
+          <SceneAsyncWarmup
+            mountEnvironment={mountEnvironment}
+            setMountEnvironment={setMountEnvironment}
+            onCompiled={handleCompiled}
+          />
         </Canvas>
       </SceneErrorBoundary>
     </div>

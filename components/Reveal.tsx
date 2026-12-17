@@ -1,14 +1,42 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 export const REVEAL_EASE = [0.23, 1, 0.32, 1] as const;
+
+type RevealCallback = () => void;
+
+const observedElements = new WeakMap<Element, RevealCallback>();
+let sharedObserver: IntersectionObserver | null = null;
+
+function getSharedObserver(): IntersectionObserver {
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const cb = observedElements.get(entry.target);
+            if (cb) {
+              observedElements.delete(entry.target);
+              sharedObserver?.unobserve(entry.target);
+              cb();
+            }
+          }
+        }
+      },
+      { threshold: 0.18 },
+    );
+  }
+  return sharedObserver;
+}
 
 interface RevealProps {
   children: ReactNode;
   className?: string;
-  /** Offset in pixels before settling; ignored when `prefers-reduced-motion` is set. */
+  /** Render wrapper tag; defaults to `"div"`. */
+  as?: "div" | "li";
+  /** Offset in pixels before settling; ignored when `prefers-reduced-motion` is set in CSS. */
   y?: number;
   x?: number;
   scale?: number;
@@ -16,60 +44,67 @@ interface RevealProps {
   duration?: number;
   /** `"mount"` animates immediately (above the fold); `"view"` animates on scroll into view. */
   trigger?: "mount" | "view";
+  dataIconTrigger?: boolean;
 }
 
 /**
- * Compositor-only reveal wrapper using `opacity` and `transform` with strong ease-out
- * and automatic `prefers-reduced-motion` fallback (opacity-only, no spatial travel).
+ * Lightweight compositor-only reveal wrapper using CSS `opacity` + `transform`
+ * with a single shared `IntersectionObserver` and automatic `prefers-reduced-motion`
+ * fallback in CSS (opacity-only, no spatial travel).
  */
 export function Reveal({
   children,
   className,
+  as = "div",
   y = 12,
   x = 0,
   scale = 1,
   delay = 0,
   duration = 0.44,
   trigger = "view",
+  dataIconTrigger,
 }: RevealProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement & HTMLLIElement>(null);
+  const [revealed, setRevealed] = useState(false);
 
-  const initial = shouldReduceMotion
-    ? { opacity: 0 }
-    : { opacity: 0, y, x, scale };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
 
-  const target = shouldReduceMotion
-    ? { opacity: 1 }
-    : { opacity: 1, y: 0, x: 0, scale: 1 };
+    if (trigger === "mount") {
+      const raf = window.requestAnimationFrame(() => setRevealed(true));
+      return () => window.cancelAnimationFrame(raf);
+    }
 
-  const transition = {
-    duration: shouldReduceMotion ? 0.2 : duration,
-    delay: shouldReduceMotion ? 0 : delay,
-    ease: REVEAL_EASE,
-  };
+    const observer = getSharedObserver();
+    observedElements.set(el, () => setRevealed(true));
+    observer.observe(el);
 
-  if (trigger === "mount") {
-    return (
-      <motion.div
-        initial={initial}
-        animate={target}
-        transition={transition}
-        className={className}
-      >
-        {children}
-      </motion.div>
-    );
-  }
+    return () => {
+      observedElements.delete(el);
+      observer.unobserve(el);
+    };
+  }, [trigger]);
+
+  const style = {
+    "--reveal-y": `${y}px`,
+    "--reveal-x": `${x}px`,
+    "--reveal-scale": String(scale),
+    "--reveal-delay": `${Math.round(delay * 1000)}ms`,
+    "--reveal-duration": `${Math.round(duration * 1000)}ms`,
+  } as CSSProperties;
+
+  const Tag = as;
 
   return (
-    <motion.div
-      initial={initial}
-      whileInView={target}
-      viewport={{ once: true, amount: 0.18 }}
-      transition={transition}
-      className={className}
+    <Tag
+      ref={ref}
+      data-revealed={revealed ? "true" : "false"}
+      data-icon-trigger={dataIconTrigger ? "" : undefined}
+      style={style}
+      className={cn("pp-reveal", className)}
     >
       {children}
-    </motion.div>
+    </Tag>
   );
 }

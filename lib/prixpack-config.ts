@@ -6,6 +6,28 @@
  * embedded form flow requires a single change.
  */
 
+const rawSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : undefined);
+
+export const SITE_URL = new URL(rawSiteUrl || "http://localhost:3000").origin;
+
+export const SITE_METADATA = {
+  name: "PrixPack",
+  parentBrand: "PrixTrip",
+  tagline: "From anytime to anyplace",
+  description:
+    "Rush and after-hours package movement via truck drivers with truck-stop handoffs. From the team behind PrixTrip, the free trucker app. Coming soon.",
+  ogImagePath: "/images/highway-night.jpg",
+  ogImageWidth: 1344,
+  ogImageHeight: 756,
+  ogImageAlt: "Night highway freight corridor between truck stops",
+} as const;
+
 export interface DriverOnboardingDestination {
   /** Target URL or internal Next.js route for "Join the driver list" CTAs. */
   href: string;
@@ -24,11 +46,11 @@ export interface DriverOnboardingDestination {
  * OR mount the finalized onboarding form directly at `/app/driver-list/page.tsx`.
  */
 export const DRIVER_ONBOARDING_DESTINATION: DriverOnboardingDestination = {
-  href: "/driver-list",
+  href: "#why-drive",
   isExternal: false,
   label: "Join the driver list",
   statusNote:
-    "Prelaunch placeholder route — ready to connect to the finalized PrixTrip driver onboarding URL or form flow.",
+    "Prelaunch placeholder — ready to connect to the finalized PrixTrip driver onboarding URL.",
 };
 
 export const NAV_LINKS = [

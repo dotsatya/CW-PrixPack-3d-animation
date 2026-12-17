@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { buildMergedGeometry } from "./geometryHelpers";
 import {
   CORRIDOR_CURVE,
   CORRIDOR_LENGTH,
@@ -26,24 +27,28 @@ interface SemiTruckModelProps {
   tractorWorldPosRef: React.MutableRefObject<THREE.Vector3>;
   /** Shared live tractor forward angle (radians) for aligning the parcel in transit. */
   truckHeadingRef: React.MutableRefObject<number>;
+  contactShadowTex?: THREE.CanvasTexture | null;
+  envMap?: THREE.CubeTexture | null;
+  brakeSettlingRef?: React.MutableRefObject<boolean>;
   isMobile?: boolean;
 }
 
 const WHEEL_RADIUS = 0.44;
 
 /**
- * Procedural Class-8 Articulated Semi-Truck Fallback Model.
- *
- * NOTE (Asset Replacement): No external `.glb`/`.gltf` semi-truck model was
- * present in `public/`. This articulated multi-part Three.js model includes
- * a dedicated illuminated passenger-side PrixPack parcel bay with an animated
- * hinged hatch door so packages visibly enter/exit without clipping solid walls.
+ * Procedural Class-8 Articulated Semi-Truck Model.
+ * Static body sub-parts per material are merged into shared `BufferGeometry` meshes
+ * to minimize WebGL draw calls while keeping articulated doors, hitch, wheels, and
+ * brake lights animated at 1:1 fidelity.
  */
 export function SemiTruckModel({
   dampedProgressRef,
   cargoBayWorldPosRef,
   tractorWorldPosRef,
   truckHeadingRef,
+  contactShadowTex: sharedContactShadowTex = null,
+  envMap = null,
+  brakeSettlingRef,
   isMobile = false,
 }: SemiTruckModelProps) {
   const tractorRef = useRef<THREE.Group>(null);
@@ -52,10 +57,7 @@ export function SemiTruckModel({
   const cargoDoorRef = useRef<THREE.Group>(null);
   const cargoAnchorRef = useRef<THREE.Object3D>(null);
   const wheelRefs = useRef<(THREE.Group | null)[]>([]);
-  const brakeLeftMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const brakeRightMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const prixPackDecalRef = useRef<THREE.Mesh>(null);
-  const prixPackDecalMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const brakeMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const heroRimLightRef = useRef<THREE.PointLight>(null);
   const lastProgressRef = useRef(-1);
 
@@ -66,39 +68,43 @@ export function SemiTruckModel({
   const tempForward = useMemo(() => new THREE.Vector3(), []);
 
   const materials = useMemo(() => {
-    const cabPaint = new THREE.MeshPhysicalMaterial({
-      color: "#28302b",
-      metalness: 0.56,
-      roughness: 0.24,
-      clearcoat: 0.92,
-      clearcoatRoughness: 0.12,
+    const cabPaint = new THREE.MeshStandardMaterial({
+      color: "#2d3430",
+      metalness: 0.28,
+      roughness: 0.36,
+      envMap: envMap ?? undefined,
+      envMapIntensity: 0.8,
     });
     const chassisMetal = new THREE.MeshStandardMaterial({
-      color: "#121514",
-      metalness: 0.65,
-      roughness: 0.45,
+      color: "#181d1b",
+      metalness: 0.6,
+      roughness: 0.44,
     });
     const chrome = new THREE.MeshStandardMaterial({
       color: "#cfd6d2",
-      metalness: 0.92,
-      roughness: 0.16,
+      metalness: 0.9,
+      roughness: 0.18,
+      envMap: envMap ?? undefined,
+      envMapIntensity: 0.95,
     });
-    const darkGlass = new THREE.MeshPhysicalMaterial({
-      color: "#090d0b",
-      metalness: 0.1,
-      roughness: 0.06,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
+    const darkGlass = new THREE.MeshStandardMaterial({
+      color: "#0b100e",
+      metalness: 0.25,
+      roughness: 0.08,
+      envMap: envMap ?? undefined,
+      envMapIntensity: 1.0,
     });
     const rubber = new THREE.MeshStandardMaterial({
-      color: "#141615",
+      color: "#161918",
       metalness: 0.04,
-      roughness: 0.9,
+      roughness: 0.88,
     });
     const trailerBody = new THREE.MeshStandardMaterial({
-      color: "#313934",
-      metalness: 0.34,
-      roughness: 0.44,
+      color: "#323a35",
+      metalness: 0.24,
+      roughness: 0.42,
+      envMap: envMap ?? undefined,
+      envMapIntensity: 0.72,
     });
     const trailerTrim = new THREE.MeshStandardMaterial({
       color: "#9aa29d",
@@ -143,30 +149,253 @@ export function SemiTruckModel({
       headlight,
       amberMarker,
     };
-  }, []);
+  }, [envMap]);
 
   const decals = useMemo(() => {
     if (typeof document === "undefined") {
       return {
-        contactShadowTex: null,
-        headlightBeamTex: null,
-        prixPackDecalTex: null,
+        ownContactShadowTex: null as THREE.CanvasTexture | null,
+        contactShadowTex: null as THREE.CanvasTexture | null,
+        headlightBeamTex: null as THREE.CanvasTexture | null,
+        prixPackDecalTex: null as THREE.CanvasTexture | null,
       };
     }
+    const ownContactShadowTex = sharedContactShadowTex
+      ? null
+      : createContactShadowTexture();
     return {
-      contactShadowTex: createContactShadowTexture(),
+      ownContactShadowTex,
+      contactShadowTex: sharedContactShadowTex ?? ownContactShadowTex,
       headlightBeamTex: createHeadlightBeamTexture(),
       prixPackDecalTex: createPrixPackTrailerDecalTexture(),
+    };
+  }, [sharedContactShadowTex]);
+
+  const geos = useMemo(() => {
+    // Reusable primitives only for building merged static parts (disposed immediately)
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const fifthWheelCyl = new THREE.CylinderGeometry(0.42, 0.42, 0.08, 16);
+    const stackCyl = new THREE.CylinderGeometry(0.055, 0.055, 1.95, 12);
+    const tankCyl = new THREE.CylinderGeometry(0.22, 0.22, 1.18, 14);
+
+    const tractorChassis = buildMergedGeometry([
+      { geo: unitBox, pos: [0, 0.52, -0.15], scale: [0.92, 0.22, 4.35] },
+      { geo: unitBox, pos: [0, 1.08, 2.115], scale: [0.96, 0.64, 0.02] },
+      { geo: unitBox, pos: [0.884, 1.48, 0.28], scale: [0.012, 1.15, 0.78] },
+      { geo: fifthWheelCyl, pos: [0, 0.72, -1.35] },
+    ]);
+
+    const tractorChrome = buildMergedGeometry([
+      { geo: unitBox, pos: [0, 0.44, 2.08], scale: [1.82, 0.3, 0.24] },
+      { geo: unitBox, pos: [0, 1.08, 2.08], scale: [1.12, 0.78, 0.06] },
+      ...[-0.2, -0.07, 0.06, 0.19].map((yOffset) => ({
+        geo: unitBox,
+        pos: [0, 1.08 + yOffset, 2.125] as [number, number, number],
+        scale: [0.94, 0.03, 0.02] as [number, number, number],
+      })),
+      ...[1, -1].flatMap((sign) => [
+        {
+          geo: unitBox,
+          pos: [sign * 1.02 - sign * 0.08, 1.92, 0.68] as [number, number, number],
+          scale: [0.18, 0.03, 0.03] as [number, number, number],
+        },
+        {
+          geo: unitBox,
+          pos: [sign * 1.02, 1.92, 0.68] as [number, number, number],
+          scale: [0.07, 0.34, 0.14] as [number, number, number],
+        },
+      ]),
+      { geo: unitBox, pos: [0.902, 1.38, 0.04], scale: [0.02, 0.045, 0.14] },
+      { geo: stackCyl, pos: [0.82, 2.05, -1.42] },
+      { geo: stackCyl, pos: [-0.82, 2.05, -1.42] },
+      { geo: tankCyl, pos: [0.76, 0.54, 0.28], rot: [Math.PI / 2, 0, 0] },
+      { geo: tankCyl, pos: [-0.76, 0.54, 0.28], rot: [Math.PI / 2, 0, 0] },
+    ]);
+
+    const tractorCabPaint = buildMergedGeometry([
+      { geo: unitBox, pos: [0, 1.1, 1.38], scale: [1.66, 0.88, 1.38] },
+      {
+        geo: unitBox,
+        pos: [0, 1.54, 1.35],
+        rot: [0.14, 0, 0],
+        scale: [1.58, 0.16, 1.25],
+      },
+      { geo: unitBox, pos: [0, 1.66, 0.18], scale: [1.76, 1.64, 1.3] },
+      { geo: unitBox, pos: [0, 1.84, -0.82], scale: [1.78, 2.0, 1.15] },
+      {
+        geo: unitBox,
+        pos: [0, 2.86, -0.25],
+        rot: [0.26, 0, 0],
+        scale: [1.68, 0.24, 1.4],
+      },
+      { geo: unitBox, pos: [0.892, 1.48, 0.28], scale: [0.01, 1.11, 0.74] },
+    ]);
+
+    const tractorDarkGlass = buildMergedGeometry([
+      {
+        geo: unitBox,
+        pos: [0, 1.98, 0.84],
+        rot: [-0.18, 0, 0],
+        scale: [1.56, 0.64, 0.05],
+      },
+      { geo: unitBox, pos: [0.885, 1.98, 0.3], scale: [0.04, 0.5, 0.72] },
+    ]);
+
+    const tractorAccentGreen = buildMergedGeometry([
+      { geo: unitBox, pos: [0.892, 1.14, -0.45], scale: [0.015, 0.04, 1.65] },
+      { geo: unitBox, pos: [-0.892, 1.14, -0.45], scale: [0.015, 0.04, 1.65] },
+    ]);
+
+    const tractorHeadlight = buildMergedGeometry([
+      { geo: unitBox, pos: [-0.68, 0.84, 2.09], scale: [0.22, 0.12, 0.04] },
+      { geo: unitBox, pos: [0.68, 0.84, 2.09], scale: [0.22, 0.12, 0.04] },
+    ]);
+
+    const tractorAmberMarker = buildMergedGeometry(
+      [-0.36, 0, 0.36].map((xPos) => ({
+        geo: unitBox,
+        pos: [xPos, 2.52, 0.76] as [number, number, number],
+        scale: [0.07, 0.04, 0.05] as [number, number, number],
+      })),
+    );
+
+    const trailerBody = new THREE.BoxGeometry(1.82, 2.38, 7.65);
+
+    const trailerTrim = buildMergedGeometry([
+      { geo: unitBox, pos: [0, 3.35, -3.5], scale: [1.85, 0.06, 7.68] },
+      { geo: unitBox, pos: [0, 0.97, -3.5], scale: [1.85, 0.08, 7.68] },
+      ...[-6.2, -4.85, -3.5, -2.15, -0.8].flatMap((zPos) => [
+        {
+          geo: unitBox,
+          pos: [0.914, 2.15, zPos] as [number, number, number],
+          scale: [0.014, 2.3, 0.04] as [number, number, number],
+        },
+        {
+          geo: unitBox,
+          pos: [-0.914, 2.15, zPos] as [number, number, number],
+          scale: [0.014, 2.3, 0.04] as [number, number, number],
+        },
+      ]),
+    ]);
+
+    const trailerAccentGreen = buildMergedGeometry([
+      { geo: unitBox, pos: [0.918, 2.02, -2.4], scale: [0.012, 0.07, 4.4] },
+      { geo: unitBox, pos: [-0.918, 2.02, -2.4], scale: [0.012, 0.07, 4.4] },
+    ]);
+
+    const trailerChassis = buildMergedGeometry([
+      { geo: unitBox, pos: [0.88, 0.68, -2.75], scale: [0.04, 0.48, 3.6] },
+      { geo: unitBox, pos: [-0.88, 0.68, -4.0], scale: [0.04, 0.48, 1.5] },
+      // Bay floor + front & rear bay walls
+      { geo: unitBox, pos: [-0.62, 0.5, -2.15], scale: [0.52, 0.04, 0.96] },
+      { geo: unitBox, pos: [-0.62, 0.72, -1.69], scale: [0.52, 0.44, 0.04] },
+      { geo: unitBox, pos: [-0.62, 0.72, -2.61], scale: [0.52, 0.44, 0.04] },
+      // Rear trailer doors
+      { geo: unitBox, pos: [0, 2.15, -7.33], scale: [1.76, 2.26, 0.04] },
+    ]);
+
+    const trailerBayInterior = buildMergedGeometry([
+      { geo: unitBox, pos: [-0.62, 0.94, -2.15], scale: [0.52, 0.04, 0.96] },
+      { geo: unitBox, pos: [-0.38, 0.72, -2.15], scale: [0.04, 0.44, 0.96] },
+    ]);
+
+    const trailerMudflaps = buildMergedGeometry([
+      { geo: unitBox, pos: [-0.66, 0.42, -7.28], scale: [0.42, 0.48, 0.03] },
+      { geo: unitBox, pos: [0.66, 0.42, -7.28], scale: [0.42, 0.48, 0.03] },
+    ]);
+
+    const trailerRearBumper = new THREE.BoxGeometry(1.72, 0.14, 0.12);
+    const brakeLightsGeo = buildMergedGeometry([
+      { geo: unitBox, pos: [-0.7, 0.84, -7.35], scale: [0.24, 0.09, 0.04] },
+      { geo: unitBox, pos: [0.7, 0.84, -7.35], scale: [0.24, 0.09, 0.04] },
+    ]);
+
+    // Shared wheel geometries (rotated onto Z axis once)
+    const wheelTire = new THREE.CylinderGeometry(
+      WHEEL_RADIUS,
+      WHEEL_RADIUS,
+      0.26,
+      16,
+    );
+    wheelTire.rotateZ(Math.PI / 2);
+
+    const wheelDualTire = new THREE.CylinderGeometry(
+      WHEEL_RADIUS,
+      WHEEL_RADIUS,
+      0.24,
+      14,
+    );
+    wheelDualTire.rotateZ(Math.PI / 2);
+
+    const wheelRim = new THREE.CylinderGeometry(0.26, 0.26, 0.27, 14);
+    wheelRim.rotateZ(Math.PI / 2);
+
+    const wheelHub = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 10);
+    wheelHub.rotateZ(Math.PI / 2);
+
+    // Cab door parts
+    const cabDoorFrame = new THREE.BoxGeometry(0.016, 1.15, 0.78);
+    const cabDoorPanel = new THREE.BoxGeometry(0.014, 1.11, 0.74);
+    const cabDoorGlass = new THREE.BoxGeometry(0.036, 0.5, 0.72);
+    const cabDoorHandle = new THREE.BoxGeometry(0.02, 0.045, 0.14);
+
+    // Cargo bay hatch parts
+    const cargoDoorPanel = new THREE.BoxGeometry(0.04, 0.46, 0.96);
+    const cargoDoorStripe = new THREE.BoxGeometry(0.01, 0.045, 0.78);
+
+    // Shared decals & lights planes
+    const beamPlane = new THREE.PlaneGeometry(2.35, 9.2);
+    const tractorShadowPlane = new THREE.PlaneGeometry(2.55, 5.1);
+    const trailerShadowPlane = new THREE.PlaneGeometry(2.55, 8.6);
+    const decalPlane = new THREE.PlaneGeometry(4.6, 1.15);
+
+    unitBox.dispose();
+    fifthWheelCyl.dispose();
+    stackCyl.dispose();
+    tankCyl.dispose();
+
+    return {
+      tractorChassis,
+      tractorChrome,
+      tractorCabPaint,
+      tractorDarkGlass,
+      tractorAccentGreen,
+      tractorHeadlight,
+      tractorAmberMarker,
+      trailerBody,
+      trailerTrim,
+      trailerAccentGreen,
+      trailerChassis,
+      trailerBayInterior,
+      trailerMudflaps,
+      trailerRearBumper,
+      brakeLightsGeo,
+      wheelTire,
+      wheelDualTire,
+      wheelRim,
+      wheelHub,
+      cabDoorFrame,
+      cabDoorPanel,
+      cabDoorGlass,
+      cabDoorHandle,
+      cargoDoorPanel,
+      cargoDoorStripe,
+      beamPlane,
+      tractorShadowPlane,
+      trailerShadowPlane,
+      decalPlane,
     };
   }, []);
 
   useEffect(() => {
     return () => {
-      decals.contactShadowTex?.dispose();
+      decals.ownContactShadowTex?.dispose();
       decals.headlightBeamTex?.dispose();
       decals.prixPackDecalTex?.dispose();
+      Object.values(geos).forEach((g) => g.dispose());
+      Object.values(materials).forEach((m) => m.dispose());
     };
-  }, [decals]);
+  }, [decals, geos, materials]);
 
   useFrame((_, delta) => {
     const tractor = tractorRef.current;
@@ -189,7 +418,6 @@ export function SemiTruckModel({
       tempForward.subVectors(tempTractorAhead, tempTractorPos).normalize();
       truckHeadingRef.current = Math.atan2(tempForward.x, tempForward.z);
 
-      // Fifth-wheel hitch world position (-1.35 along tractor local Z)
       tempHitchWorld.copy(tempTractorPos).addScaledVector(tempForward, -1.35);
 
       const trailerSpanS = 6.6 / CORRIDOR_LENGTH;
@@ -203,54 +431,46 @@ export function SemiTruckModel({
         tempHitchWorld.z * 2 - tempTrailerRear.z,
       );
 
-      // Read exact world position of the passenger-side cargo bay anchor
       if (cargoAnchorRef.current) {
         cargoAnchorRef.current.updateWorldMatrix(true, false);
         cargoAnchorRef.current.getWorldPosition(cargoBayWorldPosRef.current);
       }
 
-      // Animate hinged passenger-side cargo locker door cleanly (swings outward toward -X/+Z)
       if (cargoDoorRef.current) {
         const openFactor = getCargoDoorOpenFactor(p);
         cargoDoorRef.current.rotation.z = -openFactor * (Math.PI * 0.48);
       }
 
-      // Animate passenger-side cab pilot door (hinged at front A-pillar, swings outward toward -X)
       if (cabDoorRef.current) {
         const cabDoorOpen = getCabDoorOpenFactor(p);
         cabDoorRef.current.rotation.y = cabDoorOpen * (Math.PI * 0.42);
       }
 
-      // Rotate all 18 wheels proportionally to road distance
       const wheelAngle = (s * CORRIDOR_LENGTH) / WHEEL_RADIUS;
       for (const wheel of wheelRefs.current) {
         if (wheel) wheel.rotation.x = wheelAngle;
       }
 
-      // Fade out only the 1st-frame studio rim light as the journey begins; keep PrixPack logo permanent
       const rimOpacity = 1 - smoothstep(0.015, 0.08, p);
       if (heroRimLightRef.current) {
-        heroRimLightRef.current.intensity = rimOpacity * (isMobile ? 4.5 : 7.0);
+        heroRimLightRef.current.intensity =
+          rimOpacity * (isMobile ? 4.5 : 7.0);
       }
     }
 
-    // Dynamic brake light brightness
+    const dt = Math.min(delta, 0.05);
     const targetEmissive = getBrakeIntensity(p) * 3.0;
-    if (brakeLeftMatRef.current) {
-      brakeLeftMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
-        brakeLeftMatRef.current.emissiveIntensity,
+    if (brakeMatRef.current) {
+      const next = THREE.MathUtils.damp(
+        brakeMatRef.current.emissiveIntensity,
         targetEmissive,
         8,
-        delta,
+        dt,
       );
-    }
-    if (brakeRightMatRef.current) {
-      brakeRightMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
-        brakeRightMatRef.current.emissiveIntensity,
-        targetEmissive,
-        8,
-        delta,
-      );
+      brakeMatRef.current.emissiveIntensity = next;
+      if (brakeSettlingRef) {
+        brakeSettlingRef.current = Math.abs(next - targetEmissive) > 0.004;
+      }
     }
   });
 
@@ -267,23 +487,23 @@ export function SemiTruckModel({
     const dir = side === "left" ? 1 : -1;
     return (
       <group key={idx} ref={registerWheel(idx)} position={position}>
-        <mesh rotation={[0, 0, Math.PI / 2]} castShadow={!isMobile}>
-          <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.26, 20]} />
-          <primitive object={materials.rubber} attach="material" />
-        </mesh>
-        <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.26, 0.26, 0.27, 16]} />
-          <primitive object={materials.chrome} attach="material" />
-        </mesh>
-        <mesh position={[dir * 0.13, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.11, 0.11, 0.06, 12]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
+        <mesh
+          geometry={geos.wheelTire}
+          material={materials.rubber}
+          castShadow={!isMobile}
+        />
+        <mesh geometry={geos.wheelRim} material={materials.chrome} />
+        <mesh
+          position={[dir * 0.13, 0, 0]}
+          geometry={geos.wheelHub}
+          material={materials.chassisMetal}
+        />
         {isDual ? (
-          <mesh position={[-dir * 0.28, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.24, 18]} />
-            <primitive object={materials.rubber} attach="material" />
-          </mesh>
+          <mesh
+            position={[-dir * 0.28, 0, 0]}
+            geometry={geos.wheelDualTire}
+            material={materials.rubber}
+          />
         ) : null}
       </group>
     );
@@ -291,166 +511,68 @@ export function SemiTruckModel({
 
   return (
     <group>
-      {/* ARTICULATED CLASS-8 SLEEPER TRACTOR (local +Z = forward, -X = right/passenger side) */}
+      {/* ARTICULATED CLASS-8 SLEEPER TRACTOR */}
       <group ref={tractorRef}>
-        <mesh position={[0, 0.52, -0.15]} castShadow={!isMobile}>
-          <boxGeometry args={[0.92, 0.22, 4.35]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
-
-        <mesh position={[0, 0.44, 2.08]} castShadow={!isMobile}>
-          <boxGeometry args={[1.82, 0.3, 0.24]} />
-          <primitive object={materials.chrome} attach="material" />
-        </mesh>
-
-        <mesh position={[0, 1.1, 1.38]} castShadow={!isMobile} receiveShadow>
-          <boxGeometry args={[1.66, 0.88, 1.38]} />
-          <primitive object={materials.cabPaint} attach="material" />
-        </mesh>
         <mesh
-          position={[0, 1.54, 1.35]}
-          rotation={[0.14, 0, 0]}
+          geometry={geos.tractorChassis}
+          material={materials.chassisMetal}
           castShadow={!isMobile}
-        >
-          <boxGeometry args={[1.58, 0.16, 1.25]} />
-          <primitive object={materials.cabPaint} attach="material" />
-        </mesh>
-
-        <mesh position={[0, 1.08, 2.08]}>
-          <boxGeometry args={[1.12, 0.78, 0.06]} />
-          <primitive object={materials.chrome} attach="material" />
-        </mesh>
-        <mesh position={[0, 1.08, 2.115]}>
-          <boxGeometry args={[0.96, 0.64, 0.02]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
-        {[-0.2, -0.07, 0.06, 0.19].map((yOffset, i) => (
-          <mesh key={i} position={[0, 1.08 + yOffset, 2.125]}>
-            <boxGeometry args={[0.94, 0.03, 0.02]} />
-            <primitive object={materials.chrome} attach="material" />
-          </mesh>
-        ))}
-
-        <mesh position={[0, 1.66, 0.18]} castShadow={!isMobile} receiveShadow>
-          <boxGeometry args={[1.76, 1.64, 1.3]} />
-          <primitive object={materials.cabPaint} attach="material" />
-        </mesh>
-        <mesh position={[0, 1.84, -0.82]} castShadow={!isMobile} receiveShadow>
-          <boxGeometry args={[1.78, 2.0, 1.15]} />
-          <primitive object={materials.cabPaint} attach="material" />
-        </mesh>
+        />
         <mesh
-          position={[0, 2.86, -0.25]}
-          rotation={[0.26, 0, 0]}
+          geometry={geos.tractorChrome}
+          material={materials.chrome}
           castShadow={!isMobile}
-        >
-          <boxGeometry args={[1.68, 0.24, 1.4]} />
-          <primitive object={materials.cabPaint} attach="material" />
-        </mesh>
-
-        <mesh position={[0.892, 1.14, -0.45]}>
-          <boxGeometry args={[0.015, 0.04, 1.65]} />
-          <primitive object={materials.accentGreen} attach="material" />
-        </mesh>
-        <mesh position={[-0.892, 1.14, -0.45]}>
-          <boxGeometry args={[0.015, 0.04, 1.65]} />
-          <primitive object={materials.accentGreen} attach="material" />
-        </mesh>
-
-        <mesh position={[0, 1.98, 0.84]} rotation={[-0.18, 0, 0]}>
-          <boxGeometry args={[1.56, 0.64, 0.05]} />
-          <primitive object={materials.darkGlass} attach="material" />
-        </mesh>
-        <mesh position={[0.885, 1.98, 0.3]}>
-          <boxGeometry args={[0.04, 0.5, 0.72]} />
-          <primitive object={materials.darkGlass} attach="material" />
-        </mesh>
-
-        {[1, -1].map((sign) => (
-          <group key={sign} position={[sign * 1.02, 1.92, 0.68]}>
-            <mesh position={[-sign * 0.08, 0, 0]}>
-              <boxGeometry args={[0.18, 0.03, 0.03]} />
-              <primitive object={materials.chrome} attach="material" />
-            </mesh>
-            <mesh>
-              <boxGeometry args={[0.07, 0.34, 0.14]} />
-              <primitive object={materials.chrome} attach="material" />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Driver-side (+X) static cab door */}
-        <group>
-          <mesh position={[0.884, 1.48, 0.28]}>
-            <boxGeometry args={[0.012, 1.15, 0.78]} />
-            <primitive object={materials.chassisMetal} attach="material" />
-          </mesh>
-          <mesh position={[0.892, 1.48, 0.28]}>
-            <boxGeometry args={[0.01, 1.11, 0.74]} />
-            <primitive object={materials.cabPaint} attach="material" />
-          </mesh>
-          <mesh position={[0.902, 1.38, 0.04]}>
-            <boxGeometry args={[0.02, 0.045, 0.14]} />
-            <primitive object={materials.chrome} attach="material" />
-          </mesh>
-        </group>
+        />
+        <mesh
+          geometry={geos.tractorCabPaint}
+          material={materials.cabPaint}
+          castShadow={!isMobile}
+          receiveShadow
+        />
+        <mesh geometry={geos.tractorDarkGlass} material={materials.darkGlass} />
+        <mesh
+          geometry={geos.tractorAccentGreen}
+          material={materials.accentGreen}
+        />
+        <mesh geometry={geos.tractorHeadlight} material={materials.headlight} />
+        <mesh
+          geometry={geos.tractorAmberMarker}
+          material={materials.amberMarker}
+        />
 
         {/* Passenger-side (-X) hinged cab pilot door (opens when driver exits, closes when driver sits) */}
         <group ref={cabDoorRef} position={[-0.89, 1.48, 0.65]}>
-          <mesh position={[0.006, 0, -0.37]}>
-            <boxGeometry args={[0.016, 1.15, 0.78]} />
-            <primitive object={materials.chassisMetal} attach="material" />
-          </mesh>
-          <mesh position={[-0.002, 0, -0.37]}>
-            <boxGeometry args={[0.014, 1.11, 0.74]} />
-            <primitive object={materials.cabPaint} attach="material" />
-          </mesh>
-          <mesh position={[0.005, 0.5, -0.35]}>
-            <boxGeometry args={[0.036, 0.5, 0.72]} />
-            <primitive object={materials.darkGlass} attach="material" />
-          </mesh>
-          <mesh position={[-0.012, -0.1, -0.61]}>
-            <boxGeometry args={[0.02, 0.045, 0.14]} />
-            <primitive object={materials.chrome} attach="material" />
-          </mesh>
+          <mesh
+            position={[0.006, 0, -0.37]}
+            geometry={geos.cabDoorFrame}
+            material={materials.chassisMetal}
+          />
+          <mesh
+            position={[-0.002, 0, -0.37]}
+            geometry={geos.cabDoorPanel}
+            material={materials.cabPaint}
+          />
+          <mesh
+            position={[0.005, 0.5, -0.35]}
+            geometry={geos.cabDoorGlass}
+            material={materials.darkGlass}
+          />
+          <mesh
+            position={[-0.012, -0.1, -0.61]}
+            geometry={geos.cabDoorHandle}
+            material={materials.chrome}
+          />
         </group>
 
-        {[0.82, -0.82].map((xPos, i) => (
-          <mesh key={i} position={[xPos, 2.05, -1.42]} castShadow={!isMobile}>
-            <cylinderGeometry args={[0.055, 0.055, 1.95, 12]} />
-            <primitive object={materials.chrome} attach="material" />
-          </mesh>
-        ))}
-
-        {[0.76, -0.76].map((xPos, i) => (
-          <mesh
-            key={i}
-            position={[xPos, 0.54, 0.28]}
-            rotation={[Math.PI / 2, 0, 0]}
-          >
-            <cylinderGeometry args={[0.22, 0.22, 1.18, 14]} />
-            <primitive object={materials.chrome} attach="material" />
-          </mesh>
-        ))}
-
-        <mesh position={[0, 0.72, -1.35]}>
-          <cylinderGeometry args={[0.42, 0.42, 0.08, 16]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
-
-        {[-0.68, 0.68].map((xPos, i) => (
-          <group key={i}>
-            <mesh position={[xPos, 0.84, 2.09]}>
-              <boxGeometry args={[0.22, 0.12, 0.04]} />
-              <primitive object={materials.headlight} attach="material" />
-            </mesh>
-            {/* Subtle warm automotive low-beam light cone on road ahead */}
-            {decals.headlightBeamTex ? (
+        {decals.headlightBeamTex ? (
+          <>
+            {[-0.68, 0.68].map((xPos, i) => (
               <mesh
+                key={i}
                 position={[xPos * 0.88, 0.042, 6.75]}
                 rotation={[-Math.PI / 2, 0, Math.PI]}
+                geometry={geos.beamPlane}
               >
-                <planeGeometry args={[2.35, 9.2]} />
                 <meshBasicMaterial
                   map={decals.headlightBeamTex}
                   transparent
@@ -459,9 +581,10 @@ export function SemiTruckModel({
                   opacity={isMobile ? 0.56 : 0.72}
                 />
               </mesh>
-            ) : null}
-          </group>
-        ))}
+            ))}
+          </>
+        ) : null}
+
         <pointLight
           position={[0, 0.9, 3.6]}
           color="#ffecc4"
@@ -470,10 +593,12 @@ export function SemiTruckModel({
           decay={2}
         />
 
-        {/* Soft tractor underbody contact shadow decal */}
         {decals.contactShadowTex ? (
-          <mesh position={[0, 0.028, 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[2.55, 5.1]} />
+          <mesh
+            position={[0, 0.028, 0.12]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={geos.tractorShadowPlane}
+          >
             <meshBasicMaterial
               map={decals.contactShadowTex}
               transparent
@@ -482,13 +607,6 @@ export function SemiTruckModel({
             />
           </mesh>
         ) : null}
-
-        {[-0.36, 0, 0.36].map((xPos, i) => (
-          <mesh key={i} position={[xPos, 2.52, 0.76]}>
-            <boxGeometry args={[0.07, 0.04, 0.05]} />
-            <primitive object={materials.amberMarker} attach="material" />
-          </mesh>
-        ))}
 
         {renderWheelAssembly(0, [0.88, WHEEL_RADIUS, 1.52], false, "left")}
         {renderWheelAssembly(1, [-0.88, WHEEL_RADIUS, 1.52], false, "right")}
@@ -500,39 +618,46 @@ export function SemiTruckModel({
 
       {/* ARTICULATED 53-FT DRY VAN TRAILER */}
       <group ref={trailerRef}>
-        <mesh position={[0, 2.15, -3.5]} castShadow={!isMobile} receiveShadow>
-          <boxGeometry args={[1.82, 2.38, 7.65]} />
-          <primitive object={materials.trailerBody} attach="material" />
-        </mesh>
+        <mesh
+          position={[0, 2.15, -3.5]}
+          geometry={geos.trailerBody}
+          material={materials.trailerBody}
+          castShadow={!isMobile}
+          receiveShadow
+        />
+        <mesh
+          geometry={geos.trailerTrim}
+          material={materials.trailerTrim}
+        />
+        <mesh
+          geometry={geos.trailerAccentGreen}
+          material={materials.accentGreen}
+        />
+        <mesh
+          geometry={geos.trailerChassis}
+          material={materials.chassisMetal}
+        />
+        <mesh
+          geometry={geos.trailerBayInterior}
+          material={materials.bayInterior}
+        />
+        <mesh
+          geometry={geos.trailerMudflaps}
+          material={materials.rubber}
+        />
+        <mesh
+          position={[0, 0.62, -7.32]}
+          geometry={geos.trailerRearBumper}
+          material={materials.chrome}
+        />
 
-        <mesh position={[0, 3.35, -3.5]}>
-          <boxGeometry args={[1.85, 0.06, 7.68]} />
-          <primitive object={materials.trailerTrim} attach="material" />
-        </mesh>
-        <mesh position={[0, 0.97, -3.5]}>
-          <boxGeometry args={[1.85, 0.08, 7.68]} />
-          <primitive object={materials.trailerTrim} attach="material" />
-        </mesh>
-
-        <mesh position={[0.918, 2.02, -2.4]}>
-          <boxGeometry args={[0.012, 0.07, 4.4]} />
-          <primitive object={materials.accentGreen} attach="material" />
-        </mesh>
-        <mesh position={[-0.918, 2.02, -2.4]}>
-          <boxGeometry args={[0.012, 0.07, 4.4]} />
-          <primitive object={materials.accentGreen} attach="material" />
-        </mesh>
-
-        {/* Opening-frame PrixPack branding on passenger-side trailer wall (fades out on scroll) */}
         {decals.prixPackDecalTex ? (
           <mesh
-            ref={prixPackDecalRef}
             position={[-0.928, 2.64, -3.45]}
             rotation={[0, -Math.PI / 2, 0]}
+            geometry={geos.decalPlane}
           >
-            <planeGeometry args={[4.6, 1.15]} />
             <meshStandardMaterial
-              ref={prixPackDecalMatRef}
               map={decals.prixPackDecalTex}
               emissiveMap={decals.prixPackDecalTex}
               emissive="#ffffff"
@@ -547,7 +672,6 @@ export function SemiTruckModel({
           </mesh>
         ) : null}
 
-        {/* Broad 1st-frame studio fill light evenly illuminating trailer, storage bay & cab */}
         <pointLight
           ref={heroRimLightRef}
           position={[-6.5, 3.6, -2.8]}
@@ -557,32 +681,12 @@ export function SemiTruckModel({
           decay={2}
         />
 
-        {/* Exterior structural trailer wall ribs catching streetlamp reflections */}
-        {[-6.2, -4.85, -3.5, -2.15, -0.8].map((zPos, i) => (
-          <group key={i}>
-            <mesh position={[0.914, 2.15, zPos]}>
-              <boxGeometry args={[0.014, 2.3, 0.04]} />
-              <primitive object={materials.trailerTrim} attach="material" />
-            </mesh>
-            <mesh position={[-0.914, 2.15, zPos]}>
-              <boxGeometry args={[0.014, 2.3, 0.04]} />
-              <primitive object={materials.trailerTrim} attach="material" />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Rear drive mudflaps */}
-        {[-0.66, 0.66].map((xPos, i) => (
-          <mesh key={i} position={[xPos, 0.42, -7.28]}>
-            <boxGeometry args={[0.42, 0.48, 0.03]} />
-            <primitive object={materials.rubber} attach="material" />
-          </mesh>
-        ))}
-
-        {/* Soft 53ft trailer underbody contact shadow decal */}
         {decals.contactShadowTex ? (
-          <mesh position={[0, 0.026, -3.55]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[2.55, 8.6]} />
+          <mesh
+            position={[0, 0.026, -3.55]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={geos.trailerShadowPlane}
+          >
             <meshBasicMaterial
               map={decals.contactShadowTex}
               transparent
@@ -592,86 +696,30 @@ export function SemiTruckModel({
           </mesh>
         ) : null}
 
-        {/* Left (driver-side) aero skirt */}
-        <mesh position={[0.88, 0.68, -2.75]}>
-          <boxGeometry args={[0.04, 0.48, 3.6]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
-
-        {/* Right (passenger/camera-facing) side skirt split around dedicated PrixPack Parcel Bay */}
-        <mesh position={[-0.88, 0.68, -4.0]}>
-          <boxGeometry args={[0.04, 0.48, 1.5]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
-
-        {/* PRIXPACK PASSENGER-SIDE BELLY PARCEL BAY (local -X = camera-facing side when driving +X) */}
+        {/* PRIXPACK PASSENGER-SIDE BELLY PARCEL BAY */}
         <group position={[-0.68, 0.72, -2.15]}>
-          {/* Recessed bay floor, ceiling & back wall */}
-          <mesh position={[0.06, -0.22, 0]}>
-            <boxGeometry args={[0.52, 0.04, 0.96]} />
-            <primitive object={materials.chassisMetal} attach="material" />
-          </mesh>
-          <mesh position={[0.06, 0.22, 0]}>
-            <boxGeometry args={[0.52, 0.04, 0.96]} />
-            <primitive object={materials.bayInterior} attach="material" />
-          </mesh>
-          <mesh position={[0.3, 0, 0]}>
-            <boxGeometry args={[0.04, 0.44, 0.96]} />
-            <primitive object={materials.bayInterior} attach="material" />
-          </mesh>
-          {/* Front & rear side walls of bay */}
-          <mesh position={[0.06, 0, 0.46]}>
-            <boxGeometry args={[0.52, 0.44, 0.04]} />
-            <primitive object={materials.chassisMetal} attach="material" />
-          </mesh>
-          <mesh position={[0.06, 0, -0.46]}>
-            <boxGeometry args={[0.52, 0.44, 0.04]} />
-            <primitive object={materials.chassisMetal} attach="material" />
-          </mesh>
-
-          {/* Exact anchor where parcel rests cleanly inside the bay */}
           <object3D ref={cargoAnchorRef} position={[-0.02, -0.02, 0]} />
-
-          {/* Hinged hatch door (pivots from top edge [-0.2, +0.22, 0] upward on rotation.z) */}
           <group ref={cargoDoorRef} position={[-0.2, 0.22, 0]}>
-            <mesh position={[0, -0.22, 0]}>
-              <boxGeometry args={[0.04, 0.46, 0.96]} />
-              <primitive object={materials.cabPaint} attach="material" />
-            </mesh>
-            <mesh position={[-0.025, -0.22, 0]}>
-              <boxGeometry args={[0.01, 0.045, 0.78]} />
-              <primitive object={materials.accentGreen} attach="material" />
-            </mesh>
+            <mesh
+              position={[0, -0.22, 0]}
+              geometry={geos.cargoDoorPanel}
+              material={materials.cabPaint}
+            />
+            <mesh
+              position={[-0.025, -0.22, 0]}
+              geometry={geos.cargoDoorStripe}
+              material={materials.accentGreen}
+            />
           </group>
         </group>
 
-        <mesh position={[0, 2.15, -7.33]}>
-          <boxGeometry args={[1.76, 2.26, 0.04]} />
-          <primitive object={materials.chassisMetal} attach="material" />
-        </mesh>
-        <mesh position={[0, 0.62, -7.32]}>
-          <boxGeometry args={[1.72, 0.14, 0.12]} />
-          <primitive object={materials.chrome} attach="material" />
-        </mesh>
-
-        {/* Rear tail / brake lights */}
-        <mesh position={[-0.7, 0.84, -7.35]}>
-          <boxGeometry args={[0.24, 0.09, 0.04]} />
+        {/* Rear tail / brake lights (merged) */}
+        <mesh geometry={geos.brakeLightsGeo}>
           <meshStandardMaterial
-            ref={brakeLeftMatRef}
+            ref={brakeMatRef}
             color="#ef4444"
             emissive="#ef4444"
-            emissiveIntensity={0.6}
-            roughness={0.2}
-          />
-        </mesh>
-        <mesh position={[0.7, 0.84, -7.35]}>
-          <boxGeometry args={[0.24, 0.09, 0.04]} />
-          <meshStandardMaterial
-            ref={brakeRightMatRef}
-            color="#ef4444"
-            emissive="#ef4444"
-            emissiveIntensity={0.6}
+            emissiveIntensity={0.54}
             roughness={0.2}
           />
         </mesh>

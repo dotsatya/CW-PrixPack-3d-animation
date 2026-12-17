@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { buildMergedGeometry } from "./geometryHelpers";
 import {
   CORRIDOR_CURVE,
   HERO_POSE_S,
@@ -28,6 +29,7 @@ interface HighwayEnvironmentProps {
   dampedProgressRef: React.MutableRefObject<number>;
   driverHandsWorldPosRef: React.MutableRefObject<THREE.Vector3>;
   receiverHandsWorldPosRef?: React.MutableRefObject<THREE.Vector3>;
+  contactShadowTex?: THREE.CanvasTexture | null;
   isMobile?: boolean;
 }
 
@@ -114,12 +116,16 @@ function StationPerson({
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
   const handAnchorRef = useRef<THREE.Object3D>(null);
+  const lastPRef = useRef(-1);
 
   useFrame(() => {
     const person = personRef.current;
     if (!person || !dampedProgressRef || !role) return;
 
     const p = dampedProgressRef.current;
+    if (Math.abs(p - lastPRef.current) < 1e-5) return;
+    lastPRef.current = p;
+
     let armPitch = 0.06;
     let walkSwing = 0;
     let yaw = rotationY;
@@ -409,12 +415,23 @@ function AnimatedDriver({
   const rightLegRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
+  const lastPRef = useRef(-1);
+  const lastAspectRef = useRef(-1);
 
   useFrame((state) => {
     const driver = driverRef.current;
     if (!driver) return;
 
     const p = THREE.MathUtils.clamp(dampedProgressRef.current, 0, 1);
+    const aspect = state.size.width / Math.max(1, state.size.height);
+    if (
+      Math.abs(p - lastPRef.current) < 1e-5 &&
+      Math.abs(aspect - lastAspectRef.current) < 1e-4
+    ) {
+      return;
+    }
+    lastPRef.current = p;
+    lastAspectRef.current = aspect;
     let visible = false;
     let scale = 1;
     let rotY = 0;
@@ -881,85 +898,6 @@ function buildGuardrailRun(
   return { railGeo, posts };
 }
 
-/** Background parked dry-van trailer nestled safely on auxiliary lot pad. */
-function ParkedAuxTrailer({
-  position,
-  rotationY = 0,
-  contactShadowTex = null,
-}: {
-  position: [number, number, number];
-  rotationY?: number;
-  contactShadowTex?: THREE.CanvasTexture | null;
-}) {
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      {contactShadowTex ? (
-        <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[2.5, 7.6]} />
-          <meshBasicMaterial
-            map={contactShadowTex}
-            transparent
-            depthWrite={false}
-            opacity={0.78}
-          />
-        </mesh>
-      ) : null}
-      {/* Dry-van container body */}
-      <mesh position={[0, 2.08, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.76, 2.28, 6.8]} />
-        <meshStandardMaterial
-          color="#1f2522"
-          roughness={0.56}
-          metalness={0.28}
-        />
-      </mesh>
-      {/* Roof aluminum cap */}
-      <mesh position={[0, 3.24, 0]}>
-        <boxGeometry args={[1.79, 0.06, 6.84]} />
-        <meshStandardMaterial
-          color="#87908b"
-          roughness={0.38}
-          metalness={0.62}
-        />
-      </mesh>
-      {/* Subtle trim strip */}
-      <mesh position={[-0.89, 2.0, 0]}>
-        <boxGeometry args={[0.015, 0.06, 5.2]} />
-        <meshStandardMaterial
-          color="#27d968"
-          emissive="#27d968"
-          emissiveIntensity={0.14}
-          roughness={0.5}
-        />
-      </mesh>
-      {/* Landing gear legs */}
-      {[-0.65, 0.65].map((lx, i) => (
-        <mesh key={i} position={[lx, 0.45, 2.1]}>
-          <boxGeometry args={[0.1, 0.9, 0.1]} />
-          <meshStandardMaterial
-            color="#141816"
-            metalness={0.6}
-            roughness={0.45}
-          />
-        </mesh>
-      ))}
-      {/* Rear tandem tires */}
-      {[-2.1, -2.95].map((tz, zi) =>
-        [-0.82, 0.82].map((tx, xi) => (
-          <mesh
-            key={`${zi}-${xi}`}
-            position={[tx, 0.42, tz]}
-            rotation={[0, 0, Math.PI / 2]}
-          >
-            <cylinderGeometry args={[0.42, 0.42, 0.24, 14]} />
-            <meshStandardMaterial color="#131514" roughness={0.9} />
-          </mesh>
-        )),
-      )}
-    </group>
-  );
-}
-
 /** Realistic Truck-Stop Architecture (Canopy, Building, Fuel Islands, Pylon Sign, Aux Lot). */
 function TruckStopStation({
   buildingPos,
@@ -984,15 +922,250 @@ function TruckStopStation({
   isDestination?: boolean;
   isMobile?: boolean;
 }) {
+  const staticGeos = useMemo(() => {
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const unitPlane = new THREE.PlaneGeometry(1, 1);
+    const bollardCyl = new THREE.CylinderGeometry(0.075, 0.085, 0.78, 10);
+    const bollardTopCyl = new THREE.CylinderGeometry(0.078, 0.078, 0.09, 10);
+    const fanCyl = new THREE.CylinderGeometry(0.42, 0.42, 0.04, 10);
+    const hoseTorus = new THREE.TorusGeometry(0.16, 0.022, 6, 12, Math.PI * 1.1);
+    const tireCyl = new THREE.CylinderGeometry(0.42, 0.42, 0.24, 14);
+
+    const cx0 = canopyPos.x;
+    const cz0 = canopyPos.z;
+    const bx0 = buildingPos.x;
+    const bz0 = buildingPos.z;
+    const px0 = pylonPos[0];
+    const py0 = pylonPos[1];
+    const pz0 = pylonPos[2];
+    const ax0 = auxTrailerPos[0];
+    const ay0 = auxTrailerPos[1];
+    const az0 = auxTrailerPos[2];
+    const cosA = Math.cos(auxTrailerYaw);
+    const sinA = Math.sin(auxTrailerYaw);
+    const auxWorld = (lx: number, ly: number, lz: number): [number, number, number] => [
+      ax0 + lx * cosA + lz * sinA,
+      ay0 + ly,
+      az0 - lx * sinA + lz * cosA,
+    ];
+
+    const contactShadows = buildMergedGeometry(
+      [
+        ...[-4.2, 0, 4.2].map((cx) => ({
+          geo: unitPlane,
+          pos: [cx0 + cx, 0.022, cz0] as [number, number, number],
+          rot: [-Math.PI / 2, 0, 0] as [number, number, number],
+          scale: [1.8, 1.4, 1] as [number, number, number],
+        })),
+        {
+          geo: unitPlane,
+          pos: [bx0, 0.02, bz0],
+          rot: [-Math.PI / 2, 0, 0],
+          scale: [14.8, 6.0, 1],
+        },
+        {
+          geo: unitPlane,
+          pos: [ax0, 0.024, az0],
+          rot: [-Math.PI / 2, 0, auxTrailerYaw],
+          scale: [2.5, 7.6, 1],
+        },
+      ],
+      true,
+    );
+
+    const shadowCastingSteel = buildMergedGeometry([
+      // Canopy roof + 3 steel columns
+      { geo: unitBox, pos: [cx0, 4.15, cz0], scale: [14.0, 0.44, 5.4] },
+      ...[-4.2, 0, 4.2].map((cx) => ({
+        geo: unitBox,
+        pos: [cx0 + cx, 2.0, cz0] as [number, number, number],
+        scale: [0.26, 4.0, 0.26] as [number, number, number],
+      })),
+      // Pylon shaft + header housing
+      { geo: unitBox, pos: [px0, py0 + 3.0, pz0], scale: [0.42, 6.0, 0.34] },
+      { geo: unitBox, pos: [px0, py0 + 5.45, pz0 + 0.08], scale: [1.65, 1.05, 0.38] },
+      // Building HVAC units
+      ...[-3.8, 3.4].map((hx) => ({
+        geo: unitBox,
+        pos: [bx0 + hx, 4.22, bz0 - 0.3] as [number, number, number],
+        scale: [1.6, 0.52, 1.25] as [number, number, number],
+      })),
+    ]);
+
+    const darkMetalTrim = buildMergedGeometry([
+      // Canopy fuel dispensers
+      ...[-4.2, 0, 4.2].map((cx) => ({
+        geo: unitBox,
+        pos: [cx0 + cx + 0.38, 0.78, cz0] as [number, number, number],
+        scale: [0.44, 1.18, 0.46] as [number, number, number],
+      })),
+      // Safety bollards shafts
+      ...[-4.6, 4.6].map((bx) => ({
+        geo: bollardCyl,
+        pos: [cx0 + 0.6 + bx, 0.45, -0.15] as [number, number, number],
+      })),
+      // Building roof cap + overhang + ice chest + mullions + transom
+      { geo: unitBox, pos: [bx0, 3.88, bz0], scale: [13.5, 0.18, 4.7] },
+      { geo: unitBox, pos: [bx0, 2.55, bz0 + 2.72], scale: [9.8, 0.14, 1.05] },
+      { geo: unitBox, pos: [bx0 + 5.4, 0.55, bz0 + 2.68], scale: [1.3, 1.05, 0.72] },
+      { geo: unitBox, pos: [bx0, 1.95, bz0 + 2.24], scale: [9.3, 0.08, 0.06] },
+      ...[-4.6, -2.3, 0, 2.3, 4.6].map((mx) => ({
+        geo: unitBox,
+        pos: [bx0 + mx, 1.45, bz0 + 2.24] as [number, number, number],
+        scale: [0.1, 1.96, 0.06] as [number, number, number],
+      })),
+      // Aux trailer landing gear legs
+      ...[-0.65, 0.65].map((lx) => ({
+        geo: unitBox,
+        pos: auxWorld(lx, 0.45, 2.1),
+        rot: [0, auxTrailerYaw, 0] as [number, number, number],
+        scale: [0.1, 0.9, 0.1] as [number, number, number],
+      })),
+    ]);
+
+    const pumpIslandsGeo = buildMergedGeometry(
+      [-4.2, 0, 4.2].map((cx) => ({
+        geo: unitBox,
+        pos: [cx0 + cx, 0.1, cz0] as [number, number, number],
+        scale: [1.2, 0.2, 0.78] as [number, number, number],
+      })),
+    );
+
+    const rubberDetailsGeo = buildMergedGeometry([
+      ...[-4.2, 0, 4.2].map((cx) => ({
+        geo: hoseTorus,
+        pos: [cx0 + cx + 0.62, 0.72, cz0] as [number, number, number],
+        rot: [0, 0, 0.18] as [number, number, number],
+      })),
+      ...[-3.8, 3.4].map((hx) => ({
+        geo: fanCyl,
+        pos: [bx0 + hx, 4.49, bz0 - 0.3] as [number, number, number],
+      })),
+      ...[-2.1, -2.95].flatMap((tz) =>
+        [-0.82, 0.82].map((tx) => ({
+          geo: tireCyl,
+          pos: auxWorld(tx, 0.42, tz),
+          rot: [0, auxTrailerYaw, Math.PI / 2] as [number, number, number],
+        })),
+      ),
+    ]);
+
+    const buildingWallsGeo = new THREE.BoxGeometry(13.2, 3.8, 4.4);
+    const auxTrailerBodyGeo = new THREE.BoxGeometry(1.76, 2.28, 6.8);
+    const auxTrailerRoofGeo = new THREE.BoxGeometry(1.79, 0.06, 6.84);
+
+    const warmEmitGeo = buildMergedGeometry([
+      ...[-4.0, 0, 4.0].map((xOff) => ({
+        geo: unitBox,
+        pos: [cx0 + xOff, 3.92, cz0] as [number, number, number],
+        scale: [2.2, 0.02, 1.0] as [number, number, number],
+      })),
+      ...[-5.5, 5.5].map((sx) => ({
+        geo: unitBox,
+        pos: [bx0 + sx, 2.8, bz0 + 2.22] as [number, number, number],
+        scale: [0.22, 0.16, 0.1] as [number, number, number],
+      })),
+    ]);
+
+    const greenEmitGeo = buildMergedGeometry([
+      { geo: unitBox, pos: [cx0, 4.16, cz0 + 2.715], scale: [14.02, 0.085, 0.03] },
+      { geo: unitBox, pos: [px0, py0 + 5.45, pz0 + 0.295], scale: [1.28, 0.16, 0.02] },
+      {
+        geo: unitBox,
+        pos: auxWorld(-0.89, 2.0, 0),
+        rot: [0, auxTrailerYaw, 0],
+        scale: [0.015, 0.06, 5.2],
+      },
+    ]);
+
+    const pumpScreensGeo = buildMergedGeometry(
+      [-4.2, 0, 4.2].map((cx) => ({
+        geo: unitBox,
+        pos: [cx0 + cx + 0.38, 0.96, cz0 + 0.236] as [number, number, number],
+        scale: [0.24, 0.18, 0.01] as [number, number, number],
+      })),
+    );
+
+    const amberStorefrontGeo = buildMergedGeometry([
+      { geo: unitBox, pos: [bx0, 1.45, bz0 + 2.21], scale: [9.2, 1.9, 0.04] },
+      { geo: unitBox, pos: [px0, py0 + 4.3, pz0 + 0.2], scale: [1.2, 0.6, 0.16] },
+    ]);
+
+    const bayLinesGeo = buildMergedGeometry(
+      [-1.35, 1.35].map((zOff) => ({
+        geo: unitPlane,
+        pos: [bayOrigin.x - 2.0, 0.025, bayOrigin.z + zOff] as [number, number, number],
+        rot: [-Math.PI / 2, 0, 0] as [number, number, number],
+        scale: [12.4, 0.1, 1] as [number, number, number],
+      })),
+    );
+
+    const bollardTopsGeo = buildMergedGeometry(
+      [-4.6, 4.6].map((bx) => ({
+        geo: bollardTopCyl,
+        pos: [cx0 + 0.6 + bx, 0.82, -0.15] as [number, number, number],
+      })),
+    );
+
+    const palletsGeo = buildMergedGeometry(
+      [0.08, 0.24].map((py) => ({
+        geo: unitBox,
+        pos: [bx0 - 5.6, py, bz0 + 2.65] as [number, number, number],
+        scale: [1.05, 0.12, 0.95] as [number, number, number],
+      })),
+    );
+
+    const apronGeo = new THREE.PlaneGeometry(24.5, 14.5);
+    const auxApronGeo = new THREE.PlaneGeometry(9.6, 5.2);
+    const islandGeo = new THREE.BoxGeometry(10.5, 0.08, 1.75);
+    const pylonBacklitGeo = new THREE.BoxGeometry(1.45, 0.84, 0.02);
+
+    unitBox.dispose();
+    unitPlane.dispose();
+    bollardCyl.dispose();
+    bollardTopCyl.dispose();
+    fanCyl.dispose();
+    hoseTorus.dispose();
+    tireCyl.dispose();
+
+    return {
+      contactShadows,
+      shadowCastingSteel,
+      darkMetalTrim,
+      pumpIslandsGeo,
+      rubberDetailsGeo,
+      buildingWallsGeo,
+      auxTrailerBodyGeo,
+      auxTrailerRoofGeo,
+      warmEmitGeo,
+      greenEmitGeo,
+      pumpScreensGeo,
+      amberStorefrontGeo,
+      bayLinesGeo,
+      bollardTopsGeo,
+      palletsGeo,
+      apronGeo,
+      auxApronGeo,
+      islandGeo,
+      pylonBacklitGeo,
+    };
+  }, [auxTrailerPos, auxTrailerYaw, bayOrigin, buildingPos, canopyPos, pylonPos]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(staticGeos).forEach((g) => g.dispose());
+    };
+  }, [staticGeos]);
+
   return (
     <group>
       {/* Main Concrete Apron with subtle slab patina */}
       <mesh
         position={[canopyPos.x, 0.018, canopyPos.z + 3.6]}
         rotation={[-Math.PI / 2, 0, 0]}
+        geometry={staticGeos.apronGeo}
         receiveShadow
       >
-        <planeGeometry args={[24.5, 14.5]} />
         <meshStandardMaterial
           color={concreteTextures ? "#ffffff" : "#1e2420"}
           map={concreteTextures?.map ?? null}
@@ -1004,331 +1177,171 @@ function TruckStopStation({
         />
       </mesh>
 
-      {/* Auxiliary Parking Apron Extension beside station for background trailer */}
+      {/* Auxiliary Parking Apron Extension */}
       <mesh
         position={[auxTrailerPos[0], 0.017, auxTrailerPos[2]]}
         rotation={[-Math.PI / 2, 0, 0]}
+        geometry={staticGeos.auxApronGeo}
         receiveShadow
       >
-        <planeGeometry args={[9.6, 5.2]} />
         <meshStandardMaterial
           color={concreteTextures ? "#ffffff" : "#1b201d"}
           map={concreteTextures?.map ?? null}
+          roughnessMap={concreteTextures?.roughnessMap ?? null}
+          bumpMap={concreteTextures?.bumpMap ?? null}
+          bumpScale={0.014}
           roughness={0.92}
         />
       </mesh>
 
-      {/* Raised concrete passenger-side handoff island right beside the parked truck */}
-      <mesh position={[canopyPos.x + 0.6, 0.04, -0.15]} receiveShadow>
-        <boxGeometry args={[10.5, 0.08, 1.75]} />
+      {/* Raised concrete passenger-side handoff island */}
+      <mesh
+        position={[canopyPos.x + 0.6, 0.04, -0.15]}
+        geometry={staticGeos.islandGeo}
+        receiveShadow
+      >
         <meshStandardMaterial
           color={concreteTextures ? "#d8deda" : "#242b27"}
           map={concreteTextures?.map ?? null}
+          roughnessMap={concreteTextures?.roughnessMap ?? null}
+          bumpMap={concreteTextures?.bumpMap ?? null}
+          bumpScale={0.012}
           roughness={0.86}
           metalness={0.05}
         />
       </mesh>
-      {/* Safety bollards at ends of handoff island with safety-yellow tops */}
-      {[-4.6, 4.6].map((bx, i) => (
-        <group key={i} position={[canopyPos.x + 0.6 + bx, 0, -0.15]}>
-          <mesh position={[0, 0.45, 0]}>
-            <cylinderGeometry args={[0.075, 0.085, 0.78, 10]} />
-            <meshStandardMaterial
-              color="#303832"
-              metalness={0.5}
-              roughness={0.45}
-            />
-          </mesh>
-          <mesh position={[0, 0.82, 0]}>
-            <cylinderGeometry args={[0.078, 0.078, 0.09, 10]} />
-            <meshStandardMaterial
-              color={isDestination ? "#27d968" : "#d9a441"}
-              roughness={0.4}
-            />
-          </mesh>
-        </group>
-      ))}
 
-      {/* Painted parking bay lines + concrete wheel stop around main bay (z = -2.5) */}
-      {[-1.35, 1.35].map((zOff, i) => (
-        <mesh
-          key={i}
-          position={[bayOrigin.x - 2.0, 0.025, bayOrigin.z + zOff]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <planeGeometry args={[12.4, 0.1]} />
-          <meshStandardMaterial
-            color={isDestination ? "#27d968" : "#c7ceca"}
-            emissive={isDestination ? "#27d968" : "#000000"}
-            emissiveIntensity={isDestination ? 0.18 : 0}
-            roughness={0.75}
+      {contactShadowTex ? (
+        <mesh geometry={staticGeos.contactShadows}>
+          <meshBasicMaterial
+            map={contactShadowTex}
+            transparent
+            depthWrite={false}
+            opacity={0.72}
           />
         </mesh>
-      ))}
+      ) : null}
 
-      {/* Illuminated Vertical Highway Pylon / Travel Plaza Sign Totem */}
-      <group position={pylonPos}>
-        <mesh position={[0, 3.0, 0]} castShadow={!isMobile}>
-          <boxGeometry args={[0.42, 6.0, 0.34]} />
-          <meshStandardMaterial
-            color="#181e1a"
-            metalness={0.62}
-            roughness={0.38}
-          />
-        </mesh>
-        {/* Top backlit sign header box */}
-        <mesh position={[0, 5.45, 0.08]}>
-          <boxGeometry args={[1.65, 1.05, 0.38]} />
-          <meshStandardMaterial
-            color="#121a15"
-            metalness={0.35}
-            roughness={0.4}
-          />
-        </mesh>
-        <mesh position={[0, 5.45, 0.28]}>
-          <boxGeometry args={[1.45, 0.84, 0.02]} />
-          <meshStandardMaterial
-            color="#e8efe9"
-            emissive="#cde8d6"
-            emissiveIntensity={0.85}
-            roughness={0.25}
-          />
-        </mesh>
-        <mesh position={[0, 5.45, 0.295]}>
-          <boxGeometry args={[1.28, 0.16, 0.02]} />
-          <meshStandardMaterial
-            color="#27d968"
-            emissive="#27d968"
-            emissiveIntensity={0.7}
-          />
-        </mesh>
-        {/* Lower station availability price-style amber glow bars */}
-        <mesh position={[0, 4.3, 0.2]}>
-          <boxGeometry args={[1.2, 0.6, 0.16]} />
-          <meshStandardMaterial
-            color="#1c221e"
-            emissive="#d99a4e"
-            emissiveIntensity={0.22}
-          />
-        </mesh>
-      </group>
+      <mesh
+        geometry={staticGeos.shadowCastingSteel}
+        castShadow={!isMobile}
+        receiveShadow
+      >
+        <meshStandardMaterial color="#1f2622" metalness={0.54} roughness={0.44} />
+      </mesh>
 
-      {/* Overhead illuminated fuel/handoff canopy */}
-      <group position={[canopyPos.x, 0, canopyPos.z]}>
-        <mesh position={[0, 4.15, 0]} castShadow={!isMobile} receiveShadow>
-          <boxGeometry args={[14.0, 0.44, 5.4]} />
-          <meshStandardMaterial
-            color="#171d19"
-            roughness={0.52}
-            metalness={0.42}
-          />
-        </mesh>
-        <mesh position={[0, 4.16, 2.715]}>
-          <boxGeometry args={[14.02, 0.085, 0.03]} />
-          <meshStandardMaterial
-            color="#27d968"
-            emissive="#27d968"
-            emissiveIntensity={0.35}
-            roughness={0.38}
-          />
-        </mesh>
-        {[-4.0, 0, 4.0].map((xOff, i) => (
-          <mesh key={i} position={[xOff, 3.92, 0]}>
-            <boxGeometry args={[2.2, 0.02, 1.0]} />
-            <meshStandardMaterial
-              color="#fff6e6"
-              emissive="#ffefd2"
-              emissiveIntensity={2.0}
-            />
-          </mesh>
-        ))}
+      <mesh geometry={staticGeos.darkMetalTrim}>
+        <meshStandardMaterial color="#1b221e" metalness={0.5} roughness={0.44} />
+      </mesh>
 
-        {/* Steel columns, concrete pump islands, diesel dispensers & screens */}
-        {[-4.2, 0, 4.2].map((cx, i) => (
-          <group key={i} position={[cx, 0, 0]}>
-            {contactShadowTex ? (
-              <mesh position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[1.8, 1.4]} />
-                <meshBasicMaterial
-                  map={contactShadowTex}
-                  transparent
-                  depthWrite={false}
-                  opacity={0.68}
-                />
-              </mesh>
-            ) : null}
-            <mesh position={[0, 2.0, 0]} castShadow={!isMobile}>
-              <boxGeometry args={[0.26, 4.0, 0.26]} />
-              <meshStandardMaterial
-                color="#252c28"
-                metalness={0.62}
-                roughness={0.36}
-              />
-            </mesh>
-            <mesh position={[0, 0.1, 0]}>
-              <boxGeometry args={[1.2, 0.2, 0.78]} />
-              <meshStandardMaterial color="#242a26" roughness={0.85} />
-            </mesh>
-            <mesh position={[0.38, 0.78, 0]}>
-              <boxGeometry args={[0.44, 1.18, 0.46]} />
-              <meshStandardMaterial
-                color="#1b221e"
-                metalness={0.42}
-                roughness={0.46}
-              />
-            </mesh>
-            {/* Glowing pump UI display screen */}
-            <mesh position={[0.38, 0.96, 0.236]}>
-              <boxGeometry args={[0.24, 0.18, 0.01]} />
-              <meshStandardMaterial
-                color="#9ce4b8"
-                emissive="#47c47a"
-                emissiveIntensity={0.65}
-              />
-            </mesh>
-            {/* Coiled black fueling hose */}
-            <mesh position={[0.62, 0.72, 0]} rotation={[0, 0, 0.18]}>
-              <torusGeometry args={[0.16, 0.022, 6, 12, Math.PI * 1.1]} />
-              <meshStandardMaterial color="#0d0f0e" roughness={0.85} />
-            </mesh>
-          </group>
-        ))}
+      <mesh geometry={staticGeos.pumpIslandsGeo}>
+        <meshStandardMaterial color="#242a26" roughness={0.85} />
+      </mesh>
 
-        {/* Warm canopy downlight illuminating truck & handoff island */}
-        <pointLight
-          position={[0, 3.8, 3.4]}
-          color="#ffedd0"
-          intensity={isMobile ? 18 : 26}
-          distance={21}
-          decay={2}
+      <mesh geometry={staticGeos.rubberDetailsGeo}>
+        <meshStandardMaterial color="#111412" roughness={0.88} />
+      </mesh>
+
+      <mesh
+        position={[buildingPos.x, 1.9, buildingPos.z]}
+        geometry={staticGeos.buildingWallsGeo}
+        castShadow={!isMobile}
+        receiveShadow
+      >
+        <meshStandardMaterial color="#131815" roughness={0.84} metalness={0.14} />
+      </mesh>
+
+      <mesh
+        position={[auxTrailerPos[0], 2.08, auxTrailerPos[2]]}
+        rotation={[0, auxTrailerYaw, 0]}
+        geometry={staticGeos.auxTrailerBodyGeo}
+        castShadow={!isMobile}
+        receiveShadow
+      >
+        <meshStandardMaterial color="#1f2522" roughness={0.56} metalness={0.28} />
+      </mesh>
+      <mesh
+        position={[auxTrailerPos[0], 3.24, auxTrailerPos[2]]}
+        rotation={[0, auxTrailerYaw, 0]}
+        geometry={staticGeos.auxTrailerRoofGeo}
+      >
+        <meshStandardMaterial color="#87908b" roughness={0.38} metalness={0.62} />
+      </mesh>
+
+      <mesh geometry={staticGeos.warmEmitGeo}>
+        <meshStandardMaterial
+          color="#fff6e6"
+          emissive="#ffefd2"
+          emissiveIntensity={1.9}
         />
-      </group>
+      </mesh>
 
-      {/* Architectural Truck-Stop Station Building */}
-      <group position={[buildingPos.x, 0, buildingPos.z]}>
-        {contactShadowTex ? (
-          <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[14.8, 6.0]} />
-            <meshBasicMaterial
-              map={contactShadowTex}
-              transparent
-              depthWrite={false}
-              opacity={0.72}
-            />
-          </mesh>
-        ) : null}
+      <mesh geometry={staticGeos.greenEmitGeo}>
+        <meshStandardMaterial
+          color="#27d968"
+          emissive="#27d968"
+          emissiveIntensity={0.45}
+          roughness={0.38}
+        />
+      </mesh>
 
-        <mesh position={[0, 1.9, 0]} castShadow={!isMobile} receiveShadow>
-          <boxGeometry args={[13.2, 3.8, 4.4]} />
-          <meshStandardMaterial
-            color="#131815"
-            roughness={0.84}
-            metalness={0.14}
-          />
-        </mesh>
-        <mesh position={[0, 3.88, 0]}>
-          <boxGeometry args={[13.5, 0.18, 4.7]} />
-          <meshStandardMaterial
-            color="#1d2420"
-            roughness={0.55}
-            metalness={0.38}
-          />
-        </mesh>
+      <mesh geometry={staticGeos.pumpScreensGeo}>
+        <meshStandardMaterial
+          color="#9ce4b8"
+          emissive="#47c47a"
+          emissiveIntensity={0.65}
+        />
+      </mesh>
 
-        {/* Rooftop industrial HVAC units */}
-        {[-3.8, 3.4].map((hx, i) => (
-          <group key={i} position={[hx, 4.22, -0.3]}>
-            <mesh castShadow={!isMobile}>
-              <boxGeometry args={[1.6, 0.52, 1.25]} />
-              <meshStandardMaterial
-                color="#252c28"
-                metalness={0.45}
-                roughness={0.5}
-              />
-            </mesh>
-            <mesh position={[0, 0.27, 0]}>
-              <cylinderGeometry args={[0.42, 0.42, 0.04, 10]} />
-              <meshStandardMaterial color="#111512" roughness={0.7} />
-            </mesh>
-          </group>
-        ))}
+      <mesh geometry={staticGeos.amberStorefrontGeo}>
+        <meshStandardMaterial
+          color="#3d3528"
+          emissive="#d99a4e"
+          emissiveIntensity={0.48}
+          roughness={0.24}
+          metalness={0.15}
+        />
+      </mesh>
 
-        {/* Recessed glass storefront bay with dark steel mullions */}
-        <mesh position={[0, 1.45, 2.21]}>
-          <boxGeometry args={[9.2, 1.9, 0.04]} />
-          <meshStandardMaterial
-            color="#3d3528"
-            emissive="#d99a4e"
-            emissiveIntensity={0.52}
-            roughness={0.22}
-            metalness={0.15}
-          />
-        </mesh>
-        {[-4.6, -2.3, 0, 2.3, 4.6].map((mx, i) => (
-          <mesh key={i} position={[mx, 1.45, 2.24]}>
-            <boxGeometry args={[0.1, 1.96, 0.06]} />
-            <meshStandardMaterial
-              color="#141916"
-              metalness={0.5}
-              roughness={0.4}
-            />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.95, 2.24]}>
-          <boxGeometry args={[9.3, 0.08, 0.06]} />
-          <meshStandardMaterial
-            color="#141916"
-            metalness={0.5}
-            roughness={0.4}
-          />
-        </mesh>
+      <mesh
+        position={[pylonPos[0], pylonPos[1] + 5.45, pylonPos[2] + 0.28]}
+        geometry={staticGeos.pylonBacklitGeo}
+      >
+        <meshStandardMaterial
+          color="#e8efe9"
+          emissive="#cde8d6"
+          emissiveIntensity={0.85}
+          roughness={0.25}
+        />
+      </mesh>
 
-        {/* Warm architectural exterior wall-pack sconces flanking storefront */}
-        {[-5.5, 5.5].map((sx, i) => (
-          <mesh key={i} position={[sx, 2.8, 2.22]}>
-            <boxGeometry args={[0.22, 0.16, 0.1]} />
-            <meshStandardMaterial
-              color="#ffe9c2"
-              emissive="#ffd699"
-              emissiveIntensity={1.6}
-            />
-          </mesh>
-        ))}
+      <mesh geometry={staticGeos.bayLinesGeo}>
+        <meshStandardMaterial
+          color={isDestination ? "#27d968" : "#c7ceca"}
+          emissive={isDestination ? "#27d968" : "#000000"}
+          emissiveIntensity={isDestination ? 0.18 : 0}
+          roughness={0.75}
+        />
+      </mesh>
 
-        {/* Exterior ice chest & stacked wooden shipping pallets beside storefront */}
-        <mesh position={[5.4, 0.55, 2.68]}>
-          <boxGeometry args={[1.3, 1.05, 0.72]} />
-          <meshStandardMaterial
-            color="#27302b"
-            metalness={0.3}
-            roughness={0.5}
-          />
-        </mesh>
-        <group position={[-5.6, 0, 2.65]}>
-          {[0.08, 0.24].map((py, i) => (
-            <mesh key={i} position={[0, py, 0]}>
-              <boxGeometry args={[1.05, 0.12, 0.95]} />
-              <meshStandardMaterial color="#594530" roughness={0.88} />
-            </mesh>
-          ))}
-        </group>
+      <mesh geometry={staticGeos.bollardTopsGeo}>
+        <meshStandardMaterial
+          color={isDestination ? "#27d968" : "#d9a441"}
+          roughness={0.4}
+        />
+      </mesh>
 
-        {/* Entrance canopy overhang */}
-        <mesh position={[0, 2.55, 2.72]}>
-          <boxGeometry args={[9.8, 0.14, 1.05]} />
-          <meshStandardMaterial
-            color="#1c231f"
-            metalness={0.48}
-            roughness={0.4}
-          />
-        </mesh>
-      </group>
+      <mesh geometry={staticGeos.palletsGeo}>
+        <meshStandardMaterial color="#594530" roughness={0.88} />
+      </mesh>
 
-      {/* Parked background sleeper/freight trailer tucked in auxiliary stall */}
-      <ParkedAuxTrailer
-        position={auxTrailerPos}
-        rotationY={auxTrailerYaw}
-        contactShadowTex={contactShadowTex}
+      {/* Canopy downlight illuminating truck & handoff island */}
+      <pointLight
+        position={[canopyPos.x, 3.8, canopyPos.z + 3.4]}
+        color="#f6efe2"
+        intensity={isMobile ? 14 : 18}
+        distance={21}
+        decay={2}
       />
     </group>
   );
@@ -1428,6 +1441,7 @@ export function HighwayEnvironment({
   dampedProgressRef,
   driverHandsWorldPosRef,
   receiverHandsWorldPosRef,
+  contactShadowTex: sharedContactShadowTex = null,
   isMobile = false,
 }: HighwayEnvironmentProps) {
   const laneDashRef = useRef<THREE.InstancedMesh>(null);
@@ -1441,8 +1455,13 @@ export function HighwayEnvironment({
   const guardPostRef = useRef<THREE.InstancedMesh>(null);
   const guardPostShadowRef = useRef<THREE.InstancedMesh>(null);
   const reflectorRef = useRef<THREE.InstancedMesh>(null);
+  const lampStructRef = useRef<THREE.InstancedMesh>(null);
+  const lampBulbRef = useRef<THREE.InstancedMesh>(null);
+  const lampHaloRef = useRef<THREE.InstancedMesh>(null);
+  const lampPoolRef = useRef<THREE.InstancedMesh>(null);
+  const staticEnvRef = useRef<THREE.Group>(null);
 
-  const roadSamples = useMemo(() => sampleRoadCurveXZ(120), []);
+  const roadSamples = useMemo(() => sampleRoadCurveXZ(44), []);
 
   const textures = useMemo(() => {
     if (typeof document === "undefined") {
@@ -1451,6 +1470,7 @@ export function HighwayEnvironment({
         gravel: null,
         ground: null,
         concrete: null,
+        ownContactShadow: null,
         contactShadow: null,
         sky: null,
         roadPool: null,
@@ -1459,12 +1479,16 @@ export function HighwayEnvironment({
         signB: null,
       };
     }
+    const ownContactShadow = sharedContactShadowTex
+      ? null
+      : createContactShadowTexture();
     return {
-      asphalt: createAsphaltPBRTextures(),
-      gravel: createGravelPBRTextures(),
-      ground: createGroundPBRTextures(),
-      concrete: createConcretePBRTextures(),
-      contactShadow: createContactShadowTexture(),
+      asphalt: createAsphaltPBRTextures(isMobile),
+      gravel: createGravelPBRTextures(isMobile),
+      ground: createGroundPBRTextures(isMobile),
+      concrete: createConcretePBRTextures(isMobile),
+      ownContactShadow,
+      contactShadow: sharedContactShadowTex ?? ownContactShadow,
       sky: createNightSkyTexture(),
       roadPool: createRoadLightPoolTexture(),
       lampHalo: createLampHaloTexture(),
@@ -1479,14 +1503,13 @@ export function HighwayEnvironment({
         "EXIT 42",
       ),
     };
-  }, []);
+  }, [isMobile, sharedContactShadowTex]);
 
   const lampPosts = useMemo(() => {
     const items: Array<{
       x: number;
       z: number;
       yaw: number;
-      hasPointLight: boolean;
     }> = [];
     const totalCandidates = isMobile ? 15 : 22;
     const pt = new THREE.Vector3();
@@ -1498,7 +1521,6 @@ export function HighwayEnvironment({
       const s = 0.04 + (i / (totalCandidates - 1)) * 0.92;
       CORRIDOR_CURVE.getPointAt(s, pt);
 
-      // Keep clear of Truck Stop A & B illuminated canopies/buildings
       if (
         Math.abs(pt.x - TRUCK_STOP_A.canopyPos.x) < 10.5 ||
         Math.abs(pt.x - TRUCK_STOP_B.canopyPos.x) < 10.5
@@ -1514,11 +1536,46 @@ export function HighwayEnvironment({
         x: pt.x + normal.x * offset,
         z: pt.z + normal.z * offset,
         yaw: Math.atan2(-normal.x, -normal.z),
-        hasPointLight: false,
       });
     }
     return items;
   }, [isMobile]);
+
+  const lampGeos = useMemo(() => {
+    const baseCyl = new THREE.CylinderGeometry(0.16, 0.2, 0.16, 10);
+    const poleCyl = new THREE.CylinderGeometry(0.052, 0.082, 5.25, 8);
+    const armBox = new THREE.BoxGeometry(0.065, 0.065, 1.55);
+    const housingBox = new THREE.BoxGeometry(0.26, 0.08, 0.5);
+    const structGeo = buildMergedGeometry([
+      { geo: baseCyl, pos: [0, 0.08, 0] },
+      { geo: poleCyl, pos: [0, 2.7, 0] },
+      { geo: armBox, pos: [0, 5.34, 0.72], rot: [-0.14, 0, 0] },
+      { geo: housingBox, pos: [0, 5.42, 1.46] },
+    ]);
+    baseCyl.dispose();
+    poleCyl.dispose();
+    armBox.dispose();
+    housingBox.dispose();
+
+    const haloPlane = new THREE.PlaneGeometry(3.2, 4.9);
+    const haloGeo = buildMergedGeometry(
+      [
+        { geo: haloPlane, pos: [0, 2.95, 1.56] },
+        { geo: haloPlane, pos: [0, 2.95, 1.56], rot: [0, Math.PI / 2, 0] },
+      ],
+      true,
+    );
+    haloPlane.dispose();
+
+    const bulbGeo = new THREE.BoxGeometry(0.18, 0.02, 0.36);
+    bulbGeo.translate(0, 5.37, 1.46);
+
+    const poolGeo = new THREE.PlaneGeometry(6.6, 5.4);
+    poolGeo.rotateX(-Math.PI / 2);
+    poolGeo.translate(0, 0.023, 2.25);
+
+    return { structGeo, haloGeo, bulbGeo, poolGeo };
+  }, []);
 
   const signAnchors = useMemo(() => {
     const calcSign = (s: number) => {
@@ -1578,7 +1635,11 @@ export function HighwayEnvironment({
     const railGeos = runs
       .map((r) => r.railGeo)
       .filter((g): g is THREE.BufferGeometry => g !== null);
-    return { railGeos, allPosts };
+    const mergedRailGeo = buildMergedGeometry(
+      railGeos.map((geo) => ({ geo })),
+    );
+    railGeos.forEach((g) => g.dispose());
+    return { mergedRailGeo, allPosts };
   }, []);
 
   const { leftEdgeTubeGeo, rightEdgeTubeGeo } = useMemo(() => {
@@ -1899,6 +1960,61 @@ export function HighwayEnvironment({
       if (scrubRef.current.instanceColor) {
         scrubRef.current.instanceColor.needsUpdate = true;
       }
+      scrubRef.current.computeBoundingSphere();
+    }
+
+    if (lampStructRef.current && lampBulbRef.current) {
+      for (let i = 0; i < lampPosts.length; i++) {
+        const lamp = lampPosts[i];
+        dummy.position.set(lamp.x, 0, lamp.z);
+        dummy.rotation.set(0, lamp.yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        lampStructRef.current.setMatrixAt(i, dummy.matrix);
+        lampBulbRef.current.setMatrixAt(i, dummy.matrix);
+        lampHaloRef.current?.setMatrixAt(i, dummy.matrix);
+        lampPoolRef.current?.setMatrixAt(i, dummy.matrix);
+      }
+      lampStructRef.current.count = lampPosts.length;
+      lampStructRef.current.instanceMatrix.needsUpdate = true;
+      lampStructRef.current.computeBoundingSphere();
+
+      lampBulbRef.current.count = lampPosts.length;
+      lampBulbRef.current.instanceMatrix.needsUpdate = true;
+      lampBulbRef.current.computeBoundingSphere();
+
+      if (lampHaloRef.current) {
+        lampHaloRef.current.count = lampPosts.length;
+        lampHaloRef.current.instanceMatrix.needsUpdate = true;
+        lampHaloRef.current.computeBoundingSphere();
+      }
+      if (lampPoolRef.current) {
+        lampPoolRef.current.count = lampPosts.length;
+        lampPoolRef.current.instanceMatrix.needsUpdate = true;
+        lampPoolRef.current.computeBoundingSphere();
+      }
+    }
+
+    for (const ref of [
+      laneDashRef,
+      guardPostRef,
+      guardPostShadowRef,
+      reflectorRef,
+      treeTrunkRef,
+      treeLowerRef,
+      treeMidRef,
+      treeUpperRef,
+      bgTreeRef,
+      boulderRef,
+    ]) {
+      ref.current?.computeBoundingSphere();
+    }
+
+    if (staticEnvRef.current) {
+      staticEnvRef.current.traverse((obj) => {
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
+      });
     }
   }, [
     dashCount,
@@ -1909,6 +2025,7 @@ export function HighwayEnvironment({
     guardPostCount,
     guardrails,
     roadSamples,
+    lampPosts,
   ]);
 
   useEffect(() => {
@@ -1918,7 +2035,11 @@ export function HighwayEnvironment({
       shoulderGeo.dispose();
       leftEdgeTubeGeo.dispose();
       rightEdgeTubeGeo.dispose();
-      guardrails.railGeos.forEach((g) => g.dispose());
+      guardrails.mergedRailGeo.dispose();
+      lampGeos.structGeo.dispose();
+      lampGeos.haloGeo.dispose();
+      lampGeos.bulbGeo.dispose();
+      lampGeos.poolGeo.dispose();
       foliageGeos.lower.dispose();
       foliageGeos.mid.dispose();
       foliageGeos.upper.dispose();
@@ -1929,7 +2050,7 @@ export function HighwayEnvironment({
       textures.gravel?.dispose();
       textures.ground?.dispose();
       textures.concrete?.dispose();
-      textures.contactShadow?.dispose();
+      textures.ownContactShadow?.dispose();
       textures.sky?.dispose();
       textures.roadPool?.dispose();
       textures.lampHalo?.dispose();
@@ -1943,13 +2064,15 @@ export function HighwayEnvironment({
     leftEdgeTubeGeo,
     rightEdgeTubeGeo,
     guardrails,
+    lampGeos,
     foliageGeos,
     textures,
   ]);
 
   return (
     <group>
-      {/* Atmospheric night/dusk gradient sky dome eliminating flat black void */}
+      <group ref={staticEnvRef}>
+        {/* Atmospheric night/dusk gradient sky dome eliminating flat black void */}
       {textures.sky ? (
         <mesh position={[8, -8, -4]} scale={[-1, 1, 1]}>
           <sphereGeometry args={[145, 24, 16]} />
@@ -2001,16 +2124,14 @@ export function HighwayEnvironment({
         />
       </mesh>
 
-      {/* Continuous brushed galvanized steel highway guardrails */}
-      {guardrails.railGeos.map((railGeo, i) => (
-        <mesh key={i} geometry={railGeo}>
-          <meshStandardMaterial
-            color="#7c8781"
-            metalness={0.78}
-            roughness={0.34}
-          />
-        </mesh>
-      ))}
+      {/* Continuous brushed galvanized steel highway guardrails (merged) */}
+      <mesh geometry={guardrails.mergedRailGeo}>
+        <meshStandardMaterial
+          color="#7c8781"
+          metalness={0.78}
+          roughness={0.34}
+        />
+      </mesh>
       <instancedMesh
         ref={guardPostRef}
         args={[undefined, undefined, Math.max(1, guardPostCount)]}
@@ -2094,23 +2215,17 @@ export function HighwayEnvironment({
 
       {/* Restrained green highway edge guides framing the corridor curve */}
       <mesh geometry={leftEdgeTubeGeo}>
-        <meshStandardMaterial
-          color="#27d968"
-          emissive="#27d968"
-          emissiveIntensity={0.28}
+        <meshBasicMaterial
+          color="#23bf5e"
           transparent
-          opacity={0.42}
-          roughness={0.45}
+          opacity={0.55}
         />
       </mesh>
       <mesh geometry={rightEdgeTubeGeo}>
-        <meshStandardMaterial
-          color="#27d968"
-          emissive="#27d968"
-          emissiveIntensity={0.28}
+        <meshBasicMaterial
+          color="#23bf5e"
           transparent
-          opacity={0.42}
-          roughness={0.45}
+          opacity={0.55}
         />
       </mesh>
 
@@ -2120,103 +2235,59 @@ export function HighwayEnvironment({
         <meshStandardMaterial color="#b4bcb7" roughness={0.75} />
       </instancedMesh>
 
-      {/* Cantilevered highway lamp posts along north shoulder + soft asphalt light pools */}
-      {lampPosts.map((lamp, idx) => (
-        <group
-          key={idx}
-          position={[lamp.x, 0, lamp.z]}
-          rotation={[0, lamp.yaw, 0]}
+      {/* Cantilevered highway lamp posts along north shoulder + soft asphalt light pools (instanced) */}
+      <instancedMesh
+        ref={lampStructRef}
+        args={[lampGeos.structGeo, undefined, Math.max(1, lampPosts.length)]}
+        castShadow={!isMobile}
+      >
+        <meshStandardMaterial
+          color="#242b27"
+          metalness={0.66}
+          roughness={0.39}
+        />
+      </instancedMesh>
+      <instancedMesh
+        ref={lampBulbRef}
+        args={[lampGeos.bulbGeo, undefined, Math.max(1, lampPosts.length)]}
+      >
+        <meshStandardMaterial
+          color="#fff4de"
+          emissive="#ffd8a8"
+          emissiveIntensity={2.8}
+          roughness={0.2}
+        />
+      </instancedMesh>
+      {textures.lampHalo ? (
+        <instancedMesh
+          ref={lampHaloRef}
+          args={[lampGeos.haloGeo, undefined, Math.max(1, lampPosts.length)]}
         >
-          <mesh position={[0, 0.08, 0]}>
-            <cylinderGeometry args={[0.16, 0.2, 0.16, 10]} />
-            <meshStandardMaterial
-              color="#1f2522"
-              metalness={0.65}
-              roughness={0.42}
-            />
-          </mesh>
-          <mesh position={[0, 2.7, 0]} castShadow={!isMobile}>
-            <cylinderGeometry args={[0.052, 0.082, 5.25, 8]} />
-            <meshStandardMaterial
-              color="#272e2a"
-              metalness={0.68}
-              roughness={0.38}
-            />
-          </mesh>
-          <mesh position={[0, 5.34, 0.72]} rotation={[-0.14, 0, 0]}>
-            <boxGeometry args={[0.065, 0.065, 1.55]} />
-            <meshStandardMaterial
-              color="#272e2a"
-              metalness={0.68}
-              roughness={0.38}
-            />
-          </mesh>
-          <mesh position={[0, 5.42, 1.46]}>
-            <boxGeometry args={[0.26, 0.08, 0.5]} />
-            <meshStandardMaterial
-              color="#1c221f"
-              metalness={0.55}
-              roughness={0.4}
-            />
-          </mesh>
-          <mesh position={[0, 5.37, 1.46]}>
-            <boxGeometry args={[0.18, 0.02, 0.36]} />
-            <meshStandardMaterial
-              color="#fff4de"
-              emissive="#ffd8a8"
-              emissiveIntensity={2.8}
-              roughness={0.2}
-            />
-          </mesh>
-          {textures.lampHalo ? (
-            <group position={[0, 2.95, 1.56]}>
-              <mesh>
-                <planeGeometry args={[3.2, 4.9]} />
-                <meshBasicMaterial
-                  map={textures.lampHalo}
-                  transparent
-                  depthWrite={false}
-                  side={THREE.DoubleSide}
-                  blending={THREE.AdditiveBlending}
-                  opacity={isMobile ? 0.11 : 0.15}
-                />
-              </mesh>
-              <mesh rotation={[0, Math.PI / 2, 0]}>
-                <planeGeometry args={[3.2, 4.9]} />
-                <meshBasicMaterial
-                  map={textures.lampHalo}
-                  transparent
-                  depthWrite={false}
-                  side={THREE.DoubleSide}
-                  blending={THREE.AdditiveBlending}
-                  opacity={isMobile ? 0.1 : 0.14}
-                />
-              </mesh>
-            </group>
-          ) : null}
-          {textures.roadPool ? (
-            <mesh position={[0, 0.023, 2.25]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[6.6, 5.4]} />
-              <meshBasicMaterial
-                map={textures.roadPool}
-                transparent
-                depthWrite={false}
-                blending={THREE.AdditiveBlending}
-                opacity={0.82}
-              />
-            </mesh>
-          ) : null}
-          {lamp.hasPointLight ? (
-            <pointLight
-              position={[0, 5.05, 1.85]}
-              color="#ffd8a8"
-              intensity={isMobile ? 9.5 : 13}
-              distance={22}
-              decay={2}
-            />
-          ) : null}
-        </group>
-      ))}
+          <meshBasicMaterial
+            map={textures.lampHalo}
+            transparent
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            forceSinglePass
+            blending={THREE.AdditiveBlending}
+            opacity={isMobile ? 0.105 : 0.145}
+          />
+        </instancedMesh>
+      ) : null}
+      {textures.roadPool ? (
+        <instancedMesh
+          ref={lampPoolRef}
+          args={[lampGeos.poolGeo, undefined, Math.max(1, lampPosts.length)]}
+        >
+          <meshBasicMaterial
+            map={textures.roadPool}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            opacity={0.82}
+          />
+        </instancedMesh>
+      ) : null}
 
       {/* Multi-tiered irregular evergreen pines with per-instance forest green variation */}
       <instancedMesh
@@ -2289,20 +2360,6 @@ export function HighwayEnvironment({
         pylonPos={[-25.6, 0, -8.5]}
         isMobile={isMobile}
       />
-      <StationPerson
-        position={[
-          TRUCK_STOP_A.shipperPos.x,
-          TRUCK_STOP_A.shipperPos.y,
-          TRUCK_STOP_A.shipperPos.z,
-        ]}
-        rotationY={Math.PI + 0.42}
-        coatColor="#445261"
-        pantsColor="#232c38"
-        showCap={false}
-        contactShadowTex={textures.contactShadow}
-        dampedProgressRef={dampedProgressRef}
-        role="shipper"
-      />
 
       {/* TRUCK STOP B (Destination Travel Plaza) */}
       <TruckStopStation
@@ -2316,6 +2373,21 @@ export function HighwayEnvironment({
         pylonPos={[42.2, 0, -8.5]}
         isDestination
         isMobile={isMobile}
+      />
+      </group>
+      <StationPerson
+        position={[
+          TRUCK_STOP_A.shipperPos.x,
+          TRUCK_STOP_A.shipperPos.y,
+          TRUCK_STOP_A.shipperPos.z,
+        ]}
+        rotationY={Math.PI + 0.42}
+        coatColor="#445261"
+        pantsColor="#232c38"
+        showCap={false}
+        contactShadowTex={textures.contactShadow}
+        dampedProgressRef={dampedProgressRef}
+        role="shipper"
       />
       <StationPerson
         position={[
@@ -2341,17 +2413,17 @@ export function HighwayEnvironment({
         contactShadowTex={textures.contactShadow}
       />
 
-      {/* Dedicated warm key light illuminating the final hero truck & driver */}
+      {/* Balanced key light illuminating the final hero truck & driver without washout */}
       <pointLight
         position={[
           HERO_KEY_LIGHT_POS.x,
           HERO_KEY_LIGHT_POS.y,
           HERO_KEY_LIGHT_POS.z,
         ]}
-        color="#fff1da"
-        intensity={isMobile ? 76 : 78}
-        distance={32}
-        decay={1.5}
+        color="#f7f4ee"
+        intensity={isMobile ? 32 : 35}
+        distance={30}
+        decay={1.8}
       />
     </group>
   );

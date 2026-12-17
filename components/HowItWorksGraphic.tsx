@@ -1,7 +1,3 @@
-"use client";
-
-import { motion, useReducedMotion } from "motion/react";
-
 const RELAY_STAGES = [
   { id: "01", label: "Drop off" },
   { id: "02", label: "Driver pickup" },
@@ -15,8 +11,6 @@ const RELAY_STAGES = [
  * and final handoff at Truck Stop B along an active glowing corridor.
  */
 export function HowItWorksGraphic() {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
     <div
       aria-hidden="true"
@@ -70,20 +64,24 @@ export function HowItWorksGraphic() {
             strokeLinecap="round"
           />
 
-          {/* Animated pulse traveling along the relay corridor */}
-          {!shouldReduceMotion && (
-            <motion.path
-              d="M 72 98 C 118 68, 152 68, 198 96 C 244 124, 278 124, 326 96 C 374 68, 408 72, 448 96"
-              stroke="#6EE7A0"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray="18 110"
-              initial={{ strokeDashoffset: 128 }}
-              animate={{ strokeDashoffset: 0 }}
-              transition={{ duration: 3.2, repeat: Infinity, ease: "linear" }}
-              filter="url(#pp-green-glow)"
-            />
-          )}
+          {/* Animated pulse traveling along the relay corridor (CSS compositor-safe) */}
+          <path
+            d="M 72 98 C 118 68, 152 68, 198 96 C 244 124, 278 124, 326 96 C 374 68, 408 72, 448 96"
+            stroke="#6EE7A0"
+            strokeOpacity="0.28"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeDasharray="18 110"
+            className="pp-route-pulse"
+          />
+          <path
+            d="M 72 98 C 118 68, 152 68, 198 96 C 244 124, 278 124, 326 96 C 374 68, 408 72, 448 96"
+            stroke="#6EE7A0"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray="18 110"
+            className="pp-route-pulse"
+          />
 
           {/* 01: Truck Stop A — Isometric pad + package + green pin */}
           <g transform="translate(72, 98)">

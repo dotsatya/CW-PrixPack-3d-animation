@@ -6,7 +6,7 @@ import { Reveal } from "@/components/Reveal";
 
 export function Footer() {
   return (
-    <footer className="bg-background">
+    <footer className="pp-lazy-section bg-background">
       {/* Stronger Closing CTA inspired by Design 1 */}
       <div className="border-b border-border">
         <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-20">

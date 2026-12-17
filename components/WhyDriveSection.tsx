@@ -1,9 +1,6 @@
-"use client";
-
-import { motion, useReducedMotion } from "motion/react";
-import { Navigation, Package, Timer, Users } from "pulsoicon-react";
+import { Navigation, Package, Timer, Users } from "@/components/Icons";
 import { DriverOnboardingLink } from "@/components/DriverOnboardingLink";
-import { REVEAL_EASE, Reveal } from "@/components/Reveal";
+import { Reveal } from "@/components/Reveal";
 import { WhyDriveGraphic } from "@/components/why-drive3d/WhyDriveGraphic";
 
 const BENEFIT_DELAYS = [0.04, 0.09, 0.135, 0.175] as const;
@@ -36,13 +33,11 @@ const DRIVER_BENEFITS = [
 ] as const;
 
 export function WhyDriveSection() {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
     <section
       id="why-drive"
       aria-labelledby="why-drive-heading"
-      className="scroll-mt-20 overflow-x-clip border-b border-border"
+      className="pp-lazy-section scroll-mt-20 overflow-x-clip border-b border-border"
     >
       <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-22">
         <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14">
@@ -76,19 +71,13 @@ export function WhyDriveSection() {
           <div className="lg:col-span-7">
             <ul className="divide-y divide-border md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 lg:block lg:divide-y">
               {DRIVER_BENEFITS.map(({ title, description, Icon }, index) => (
-                <motion.li
+                <Reveal
                   key={title}
-                  data-icon-trigger=""
-                  initial={
-                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }
-                  }
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{
-                    duration: shouldReduceMotion ? 0.2 : 0.4,
-                    delay: shouldReduceMotion ? 0 : BENEFIT_DELAYS[index],
-                    ease: REVEAL_EASE,
-                  }}
+                  as="li"
+                  dataIconTrigger
+                  y={12}
+                  delay={BENEFIT_DELAYS[index]}
+                  duration={0.4}
                   className="group flex items-start gap-3.5 py-4.5 sm:gap-4 sm:py-5 md:rounded-2xl md:border md:border-border md:bg-surface-1/60 md:p-5 lg:gap-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-6"
                 >
                   <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-1 text-signal transition-colors duration-150 group-hover:border-signal/40 sm:size-10">
@@ -102,7 +91,7 @@ export function WhyDriveSection() {
                       {description}
                     </p>
                   </div>
-                </motion.li>
+                </Reveal>
               ))}
             </ul>
           </div>

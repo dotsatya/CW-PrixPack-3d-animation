@@ -239,6 +239,72 @@
   animation: pp-scroll-chevron 1.8s ease-in-out 0.22s infinite;
 }
 
+/* Below-the-fold SVG motion off main-thread rAF */
+@keyframes pp-route-pulse {
+  0% {
+    stroke-dashoffset: 128;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.pp-route-pulse {
+  animation: pp-route-pulse 3.2s linear infinite;
+}
+
+@keyframes pp-dash-scroll {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 30;
+  }
+}
+
+.pp-dash-scroll {
+  animation: pp-dash-scroll 1.4s linear infinite;
+}
+
+@keyframes pp-box-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -1.5px, 0);
+  }
+}
+
+.pp-box-float {
+  animation: pp-box-float 2.8s ease-in-out infinite;
+}
+
+/* Compositor-only section reveal & scroll-stagger items */
+.pp-reveal {
+  opacity: 0;
+  transform: translate3d(
+      var(--reveal-x, 0px),
+      var(--reveal-y, 12px),
+      0
+    )
+    scale(var(--reveal-scale, 1));
+  transition:
+    opacity var(--reveal-duration, 440ms) var(--ease-out) var(--reveal-delay, 0ms),
+    transform var(--reveal-duration, 440ms) var(--ease-out) var(--reveal-delay, 0ms);
+}
+
+.pp-reveal[data-revealed="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Skip offscreen style/layout/paint work until near viewport */
+.pp-lazy-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -256,8 +322,15 @@
   .pp-loader-sweep,
   .pp-scroll-wheel,
   .pp-scroll-chevron-1,
-  .pp-scroll-chevron-2 {
+  .pp-scroll-chevron-2,
+  .pp-route-pulse,
+  .pp-dash-scroll,
+  .pp-box-float {
     animation: none;
+  }
+  .pp-reveal {
+    transform: none;
+    transition: opacity 200ms ease;
   }
   .pp-pressable {
     transition:

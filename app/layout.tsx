@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, JetBrains_Mono, Public_Sans } from "next/font/google";
-import { MotionProvider } from "@/components/MotionProvider";
+import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
+import { SITE_METADATA, SITE_URL } from "@/lib/prixpack-config";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -17,33 +17,31 @@ const publicSans = Public_Sans({
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: {
-    default: "PrixPack — From anytime to anyplace | Prelaunch",
-    template: "%s | PrixPack",
+  metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: "/",
   },
-  description:
-    "Rush and after-hours package movement via truck drivers with truck-stop handoffs. From the team behind PrixTrip, the free trucker app. Coming soon.",
-  applicationName: "PrixPack",
-  keywords: [
-    "PrixPack",
-    "PrixTrip",
-    "rush package delivery",
-    "after-hours package delivery",
-    "truck-stop handoffs",
-    "highway package freight",
-    "truck driver side income",
-  ],
-  authors: [{ name: "PrixTrip" }],
-  creator: "PrixTrip",
-  publisher: "PrixPack",
+  title: {
+    default: `${SITE_METADATA.name} — ${SITE_METADATA.tagline} | Prelaunch`,
+    template: `%s | ${SITE_METADATA.name}`,
+  },
+  description: SITE_METADATA.description,
+  applicationName: SITE_METADATA.name,
+  category: "Logistics & Transportation",
+  referrer: "origin-when-cross-origin",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  icons: {
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+  },
+  authors: [{ name: SITE_METADATA.parentBrand }],
+  creator: SITE_METADATA.parentBrand,
+  publisher: SITE_METADATA.name,
   robots: {
     index: true,
     follow: true,
@@ -52,30 +50,33 @@ export const metadata: Metadata = {
       follow: true,
       "max-image-preview": "large",
       "max-snippet": -1,
+      "max-video-preview": -1,
     },
   },
   openGraph: {
     type: "website",
     locale: "en_US",
-    siteName: "PrixPack",
-    title: "PrixPack — From anytime to anyplace",
+    url: "/",
+    siteName: SITE_METADATA.name,
+    title: `${SITE_METADATA.name} — ${SITE_METADATA.tagline}`,
     description:
       "Rush and after-hours package movement via truck drivers with truck-stop handoffs along active highway routes. Coming soon.",
     images: [
       {
-        url: "/images/highway-night.jpg",
-        width: 1600,
-        height: 900,
-        alt: "Night highway freight corridor between truck stops",
+        url: SITE_METADATA.ogImagePath,
+        width: SITE_METADATA.ogImageWidth,
+        height: SITE_METADATA.ogImageHeight,
+        type: "image/jpeg",
+        alt: SITE_METADATA.ogImageAlt,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "PrixPack — From anytime to anyplace",
+    title: `${SITE_METADATA.name} — ${SITE_METADATA.tagline}`,
     description:
       "Rush and after-hours package movement via truck drivers with truck-stop handoffs. From the team behind PrixTrip.",
-    images: ["/images/highway-night.jpg"],
+    images: [SITE_METADATA.ogImagePath],
   },
 };
 
@@ -92,16 +93,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${publicSans.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
+      className={`${bricolage.variable} ${publicSans.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-signal focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
-        >
-          Skip to main content
-        </a>
-        <MotionProvider>{children}</MotionProvider>
+        {children}
       </body>
     </html>
   );

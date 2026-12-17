@@ -1,14 +1,8 @@
-"use client";
-
-import { motion, useReducedMotion } from "motion/react";
-
 /**
  * Side-profile semi-truck & driver package handoff illustration for the
  * "Why drive with PrixPack" section.
  */
 export function WhyDriveGraphic() {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
     <div
       aria-hidden="true"
@@ -110,32 +104,17 @@ export function WhyDriveGraphic() {
           />
 
           {/* Dashed highway line (- - - -) animated right-to-left */}
-          {shouldReduceMotion ? (
-            <line
-              x1="12"
-              y1="176"
-              x2="508"
-              y2="176"
-              stroke="url(#pp-road-dash-fade)"
-              strokeWidth="2.2"
-              strokeDasharray="16 14"
-              strokeLinecap="round"
-            />
-          ) : (
-            <motion.line
-              x1="12"
-              y1="176"
-              x2="508"
-              y2="176"
-              stroke="url(#pp-road-dash-fade)"
-              strokeWidth="2.2"
-              strokeDasharray="16 14"
-              strokeLinecap="round"
-              initial={{ strokeDashoffset: 0 }}
-              animate={{ strokeDashoffset: 30 }}
-              transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
-            />
-          )}
+          <line
+            x1="12"
+            y1="176"
+            x2="508"
+            y2="176"
+            stroke="url(#pp-road-dash-fade)"
+            strokeWidth="2.2"
+            strokeDasharray="16 14"
+            strokeLinecap="round"
+            className="pp-dash-scroll"
+          />
 
           {/* Ground shadow under truck */}
           <ellipse
@@ -398,14 +377,7 @@ export function WhyDriveGraphic() {
             <rect x="14" y="7" width="9" height="2.2" rx="1" fill="#15803D" />
 
             {/* Cardboard Package held by driver */}
-            <motion.g
-              animate={shouldReduceMotion ? undefined : { y: [0, -1.5, 0] }}
-              transition={
-                shouldReduceMotion
-                  ? undefined
-                  : { duration: 2.8, repeat: Infinity, ease: "easeInOut" }
-              }
-            >
+            <g className="pp-box-float">
               <rect
                 x="1"
                 y="26"
@@ -433,7 +405,7 @@ export function WhyDriveGraphic() {
                 stroke="#9F6D38"
                 strokeWidth="0.9"
               />
-            </motion.g>
+            </g>
           </g>
         </svg>
       </div>

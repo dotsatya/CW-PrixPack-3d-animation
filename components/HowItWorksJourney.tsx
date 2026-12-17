@@ -3,9 +3,6 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useGSAP } from "@gsap/react";
 import {
   Check,
   ChevronDown,
@@ -23,11 +20,9 @@ import {
   JOURNEY_STAGES,
   type JourneyStageId,
   getJourneyStageIndex,
-} from "@/components/journey3d/journeyPath";
+} from "@/components/journey3d/journeyStages";
 import highwayNightPhoto from "@/public/images/highway-night.jpg";
 import { cn } from "@/lib/utils";
-
-gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const LazyJourneySceneCanvas = dynamic(
   () =>
@@ -62,9 +57,10 @@ const HERO_PILLARS = [
 
 /**
  * Scroll-driven 3D Truck Journey (`#how-it-works`).
- * Uses native document scrolling over a 420vh sticky runway with GSAP ScrollTrigger
- * (no scroll-jacking), lazy WebGL mounting, viewport pause, mobile simplification,
- * and automatic static fallback for `prefers-reduced-motion` or WebGL failure.
+ * Uses native document scrolling over a sticky runway with passive rAF-coalesced
+ * scroll tracking (no scroll-jacking), lazy WebGL mounting, viewport pause,
+ * on-demand frame rendering, mobile simplification, and automatic static fallback
+ * for `prefers-reduced-motion` or WebGL failure.
  */
 export function HowItWorksJourney() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -72,7 +68,7 @@ export function HowItWorksJourney() {
   const progressBarRef = useRef<HTMLDivElement>(null);
   const hudOverlayRef = useRef<HTMLDivElement>(null);
   const heroOverlayRef = useRef<HTMLDivElement>(null);
-  const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
+  const invalidateCanvasRef = useRef<(() => void) | null>(null);
   const progressRef = useRef(0);
 
   const [isVisible, setIsVisible] = useState(true);
@@ -94,13 +90,7 @@ export function HowItWorksJourney() {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const webglCheckId = window.setTimeout(() => {
-      try {
-        const probe = document.createElement("canvas");
-        const gl = probe.getContext("webgl2") || probe.getContext("webgl");
-        if (!gl) {
-          setWebglFailed(true);
-        }
-      } catch {
+      if (typeof window.WebGLRenderingContext === "undefined") {
         setWebglFailed(true);
       }
     }, 0);
@@ -150,67 +140,69 @@ export function HowItWorksJourney() {
     return () => window.clearTimeout(timer);
   }, [isSceneReady, reduceMotion, webglFailed]);
 
-  // Drive scroll progress smoothly via GSAP ScrollTrigger without hijacking native scroll
-  useGSAP(
-    () => {
-      if (reduceMotion || webglFailed || !trackRef.current) return;
+  // Drive scroll progress smoothly via native passive listener + rAF coalescing (no GSAP overhead)
+  useEffect(() => {
+    if (reduceMotion || webglFailed) return;
+    const track = trackRef.current;
+    if (!track) return;
 
-      const trigger = ScrollTrigger.create({
-        trigger: trackRef.current,
-        start: "top 64px",
-        end: "bottom bottom",
-        scrub: true,
-        onUpdate: (self) => {
-          const p = self.progress;
-          progressRef.current = p;
+    let rafId = 0;
 
-          if (progressBarRef.current) {
-            progressBarRef.current.style.transform = `scaleX(${p})`;
-          }
+    const syncScroll = () => {
+      rafId = 0;
+      const rect = track.getBoundingClientRect();
+      const scrollable = Math.max(1, rect.height - (window.innerHeight - 64));
+      const raw = (64 - rect.top) / scrollable;
+      const p = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
+      progressRef.current = p;
 
-          const hudFade = 1 - Math.min(1, Math.max(0, (p - 0.86) / 0.045));
-          if (hudOverlayRef.current) {
-            hudOverlayRef.current.style.opacity = String(hudFade);
-          }
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${p})`;
+      }
 
-          const heroReveal = Math.min(1, Math.max(0, (p - 0.895) / 0.055));
-          if (heroOverlayRef.current) {
-            heroOverlayRef.current.style.opacity = String(heroReveal);
-            heroOverlayRef.current.style.transform = `translate3d(0, ${(1 - heroReveal) * 18}px, 0)`;
-          }
+      const hudFade = 1 - Math.min(1, Math.max(0, (p - 0.86) / 0.045));
+      if (hudOverlayRef.current) {
+        hudOverlayRef.current.style.opacity = String(hudFade);
+      }
 
-          const scrolled = p > 0.012;
-          setHasScrolled((prev) => (prev === scrolled ? prev : scrolled));
+      const heroReveal = Math.min(1, Math.max(0, (p - 0.895) / 0.055));
+      if (heroOverlayRef.current) {
+        heroOverlayRef.current.style.opacity = String(heroReveal);
+        heroOverlayRef.current.style.transform = `translate3d(0, ${(1 - heroReveal) * 18}px, 0)`;
+      }
 
-          const isHeroActive = p >= 0.9;
-          setHeroRevealed((prev) =>
-            prev === isHeroActive ? prev : isHeroActive,
-          );
+      const scrolled = p > 0.012;
+      setHasScrolled((prev) => (prev === scrolled ? prev : scrolled));
 
-          const nextStage = getJourneyStageIndex(p);
-          setActiveStage((prev) => (prev === nextStage ? prev : nextStage));
-        },
-      });
-      scrollTriggerRef.current = trigger;
+      const isHeroActive = p >= 0.9;
+      setHeroRevealed((prev) => (prev === isHeroActive ? prev : isHeroActive));
 
-      return () => {
-        scrollTriggerRef.current = null;
-        trigger.kill();
-      };
-    },
-    { scope: trackRef, dependencies: [reduceMotion, webglFailed] },
-  );
+      const nextStage = getJourneyStageIndex(p);
+      setActiveStage((prev) => (prev === nextStage ? prev : nextStage));
+
+      invalidateCanvasRef.current?.();
+    };
+
+    const scheduleSync = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(syncScroll);
+      }
+    };
+
+    syncScroll();
+    window.addEventListener("scroll", scheduleSync, { passive: true });
+    window.addEventListener("resize", scheduleSync, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleSync);
+      window.removeEventListener("resize", scheduleSync);
+    };
+  }, [reduceMotion, webglFailed]);
 
   const jumpToStage = (stage: (typeof JOURNEY_STAGES)[number]) => {
     if (reduceMotion || webglFailed || !trackRef.current) {
       setActiveStage(stage.id);
-      return;
-    }
-    const trigger = scrollTriggerRef.current;
-    if (trigger) {
-      const targetY =
-        trigger.start + (trigger.end - trigger.start) * stage.scrollTarget;
-      window.scrollTo({ top: targetY, behavior: "smooth" });
       return;
     }
     const rect = trackRef.current.getBoundingClientRect();
@@ -352,6 +344,7 @@ export function HowItWorksJourney() {
             >
               <LazyJourneySceneCanvas
                 progressRef={progressRef}
+                invalidateRef={invalidateCanvasRef}
                 isActive={isVisible}
                 isMobile={isMobile}
                 onWebGLError={() => setWebglFailed(true)}
@@ -363,7 +356,7 @@ export function HowItWorksJourney() {
             <div
               aria-hidden={isSceneReady}
               className={cn(
-                "pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080A09] px-6 transition-opacity duration-500 ease-out",
+                "pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-6 pb-20 transition-opacity duration-500 ease-out",
                 isSceneReady ? "opacity-0" : "opacity-100",
               )}
             >
@@ -395,15 +388,13 @@ export function HowItWorksJourney() {
               className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#080A09]/95 via-[#080A09]/55 to-transparent"
             />
 
-            {/* Minimal Delivery Status & Route Overlay (arrives with 3D scene, fades at Hero reveal) */}
+            {/* Minimal Delivery Status & Route Overlay (always readable immediately, fades at Hero reveal) */}
             <div
               ref={hudOverlayRef}
-              aria-hidden={heroRevealed || !isSceneReady}
+              aria-hidden={heroRevealed}
               className={cn(
                 "pointer-events-none relative z-10 mx-auto flex h-full max-w-[1440px] flex-col justify-between pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] transition-opacity duration-500 sm:px-8 sm:pt-6 sm:pb-7 lg:px-12",
-                heroRevealed || !isSceneReady
-                  ? "invisible opacity-0"
-                  : "visible opacity-100",
+                heroRevealed ? "invisible opacity-0" : "visible opacity-100",
               )}
             >
               {/* Top Row: Collapsible Delivery Status Milestone Stepper */}
@@ -618,11 +609,11 @@ export function HowItWorksJourney() {
               {/* Subtle obsidian gradient scrim behind left/bottom copy (keeps right-side driver & box luminous) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060807]/95 via-[#060807]/62 via-36% to-transparent sm:bg-gradient-to-r sm:from-[#060807]/95 sm:via-[#060807]/78 sm:via-52% sm:to-transparent lg:from-[#060807]/92 lg:via-[#060807]/68 lg:via-46%"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060807]/90 via-[#060807]/50 via-34% to-transparent sm:bg-gradient-to-r sm:from-[#060807]/92 sm:via-[#060807]/62 sm:via-46% sm:to-transparent lg:from-[#060807]/88 lg:via-[#060807]/45 lg:via-40%"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none hidden absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#060807] via-[#060807]/70 to-transparent sm:block"
+                className="pointer-events-none hidden absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#060807]/90 via-[#060807]/40 to-transparent sm:block"
               />
 
               <div className="relative mx-auto flex max-h-full w-full max-w-[1440px] flex-col gap-4 overflow-y-auto pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-5 sm:px-8 sm:pb-7 lg:gap-7 lg:px-12 lg:py-8">
