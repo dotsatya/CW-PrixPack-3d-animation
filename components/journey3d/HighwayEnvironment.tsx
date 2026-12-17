@@ -27,6 +27,7 @@ import {
 interface HighwayEnvironmentProps {
   dampedProgressRef: React.MutableRefObject<number>;
   driverHandsWorldPosRef: React.MutableRefObject<THREE.Vector3>;
+  receiverHandsWorldPosRef?: React.MutableRefObject<THREE.Vector3>;
   isMobile?: boolean;
 }
 
@@ -80,7 +81,7 @@ function buildRoadRibbonGeometry(
 
 /**
  * Architectural person standing cleanly on the truck-stop handoff island,
- * with forward-angled forearms so parcels sit in front of hands (no clipping).
+ * with natural arm-raise timing during handoff and walking departure after the truck leaves.
  */
 function StationPerson({
   position,
@@ -91,6 +92,9 @@ function StationPerson({
   showCap = true,
   hairColor = "#241d18",
   contactShadowTex = null,
+  dampedProgressRef,
+  role,
+  handsWorldPosRef,
 }: {
   position: [number, number, number];
   rotationY?: number;
@@ -100,9 +104,81 @@ function StationPerson({
   showCap?: boolean;
   hairColor?: string;
   contactShadowTex?: THREE.CanvasTexture | null;
+  dampedProgressRef?: React.MutableRefObject<number>;
+  role?: "shipper" | "receiver";
+  handsWorldPosRef?: React.MutableRefObject<THREE.Vector3>;
 }) {
+  const personRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const handAnchorRef = useRef<THREE.Object3D>(null);
+
+  useFrame(() => {
+    const person = personRef.current;
+    if (!person || !dampedProgressRef || !role) return;
+
+    const p = dampedProgressRef.current;
+    let armPitch = 0.06;
+    let walkSwing = 0;
+    let yaw = rotationY;
+    let px = position[0];
+    let pz = position[2];
+    let visible = true;
+
+    if (role === "shipper") {
+      // Hold parcel out until driver takes it (p=0.256), then lower arms naturally
+      armPitch = THREE.MathUtils.lerp(
+        -0.58,
+        0.06,
+        smoothstep(0.256, 0.295, p),
+      );
+      if (p >= 0.36) {
+        const walkT = smoothstep(0.36, 0.445, p);
+        const turnT = smoothstep(0.36, 0.388, p);
+        yaw = lerpAngle(rotationY, -Math.PI * 0.52, turnT);
+        px = THREE.MathUtils.lerp(position[0], position[0] - 4.8, walkT);
+        pz = THREE.MathUtils.lerp(position[2], position[2] + 0.5, walkT);
+        walkSwing = Math.sin(walkT * Math.PI * 6) * 0.38 * (1 - walkT * 0.2);
+        if (p > 0.448) visible = false;
+      }
+    } else {
+      // Receiver waits with arms relaxed at sides, raises arms when driver approaches to hand off
+      const raiseT = smoothstep(0.77, 0.805, p);
+      armPitch = THREE.MathUtils.lerp(0.06, -0.58, raiseT);
+      if (p >= 0.89) {
+        const walkT = smoothstep(0.89, 0.945, p);
+        const turnT = smoothstep(0.89, 0.915, p);
+        yaw = lerpAngle(rotationY, Math.PI * 0.5, turnT);
+        px = THREE.MathUtils.lerp(position[0], position[0] + 4.6, walkT);
+        pz = THREE.MathUtils.lerp(position[2], position[2] + 0.5, walkT);
+        walkSwing = Math.sin(walkT * Math.PI * 5) * 0.36 * (1 - walkT * 0.2);
+      }
+    }
+
+    person.visible = visible;
+    if (!visible) return;
+
+    person.position.set(px, position[1], pz);
+    person.rotation.y = yaw;
+    if (leftLegRef.current) leftLegRef.current.rotation.x = walkSwing;
+    if (rightLegRef.current) rightLegRef.current.rotation.x = -walkSwing;
+
+    const armWalkOffset = role === "shipper" && p >= 0.36 ? walkSwing * 0.65 : 0;
+    if (leftArmRef.current)
+      leftArmRef.current.rotation.x = armPitch - armWalkOffset;
+    if (rightArmRef.current)
+      rightArmRef.current.rotation.x = armPitch + armWalkOffset;
+
+    if (handsWorldPosRef && handAnchorRef.current) {
+      person.updateMatrixWorld(true);
+      handAnchorRef.current.getWorldPosition(handsWorldPosRef.current);
+    }
+  });
+
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group ref={personRef} position={position} rotation={[0, rotationY, 0]}>
       {/* Soft foot contact AO decal on curb */}
       {contactShadowTex ? (
         <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -115,26 +191,64 @@ function StationPerson({
           />
         </mesh>
       ) : null}
-      {/* Boots / legs */}
-      <mesh position={[-0.085, 0.42, 0]} castShadow>
-        <capsuleGeometry args={[0.068, 0.66, 4, 8]} />
-        <meshStandardMaterial color={pantsColor} roughness={0.86} />
-      </mesh>
-      <mesh position={[0.085, 0.42, 0]} castShadow>
-        <capsuleGeometry args={[0.068, 0.66, 4, 8]} />
+      {/* Pelvis / hip block connecting waist seamlessly into trouser legs */}
+      <mesh position={[0, 0.81, 0]} scale={[1.02, 1, 0.72]} castShadow>
+        <cylinderGeometry args={[0.145, 0.132, 0.16, 12]} />
         <meshStandardMaterial color={pantsColor} roughness={0.86} />
       </mesh>
 
-      {/* Torso / jacket */}
-      <mesh position={[0, 1.08, 0]} castShadow>
-        <capsuleGeometry args={[0.155, 0.44, 6, 10]} />
+      {/* Tapered trouser legs (thigh + shin + shoes) */}
+      {[-0.08, 0.08].map((lx, i) => (
+        <group
+          key={i}
+          ref={i === 0 ? leftLegRef : rightLegRef}
+          position={[lx, 0.8, 0]}
+        >
+          <mesh position={[0, -0.17, 0]} castShadow>
+            <cylinderGeometry args={[0.072, 0.06, 0.36, 10]} />
+            <meshStandardMaterial color={pantsColor} roughness={0.86} />
+          </mesh>
+          <mesh position={[0, -0.5, 0]} castShadow>
+            <cylinderGeometry args={[0.059, 0.052, 0.34, 10]} />
+            <meshStandardMaterial color={pantsColor} roughness={0.86} />
+          </mesh>
+          <mesh position={[0, -0.69, 0.025]} castShadow>
+            <boxGeometry args={[0.11, 0.1, 0.21]} />
+            <meshStandardMaterial color="#1f1813" roughness={0.84} />
+          </mesh>
+          <mesh position={[0, -0.75, 0.028]}>
+            <boxGeometry args={[0.115, 0.03, 0.22]} />
+            <meshStandardMaterial color="#111211" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Waist belt */}
+      <mesh position={[0, 0.89, 0]} scale={[1, 1, 0.68]}>
+        <cylinderGeometry args={[0.146, 0.146, 0.055, 12]} />
+        <meshStandardMaterial color="#191410" roughness={0.78} />
+      </mesh>
+
+      {/* Tapered jacket torso */}
+      <mesh position={[0, 1.15, 0]} scale={[1.04, 1, 0.68]} castShadow>
+        <cylinderGeometry args={[0.18, 0.146, 0.48, 12]} />
         <meshStandardMaterial color={coatColor} roughness={0.78} />
+      </mesh>
+
+      {/* Jacket collar & neck */}
+      <mesh position={[0, 1.39, 0]} scale={[1, 1, 0.78]}>
+        <cylinderGeometry args={[0.085, 0.105, 0.06, 12]} />
+        <meshStandardMaterial color={coatColor} roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 1.44, 0]}>
+        <cylinderGeometry args={[0.048, 0.056, 0.09, 10]} />
+        <meshStandardMaterial color="#b99379" roughness={0.72} />
       </mesh>
 
       {/* Subtle hi-vis stripe on driver / station vest */}
       {accentVest ? (
-        <mesh position={[0, 1.1, 0]}>
-          <cylinderGeometry args={[0.162, 0.162, 0.13, 12]} />
+        <mesh position={[0, 1.12, 0]} scale={[1.05, 1, 0.7]}>
+          <cylinderGeometry args={[0.168, 0.158, 0.12, 12]} />
           <meshStandardMaterial
             color="#27d968"
             emissive="#27d968"
@@ -144,19 +258,31 @@ function StationPerson({
         </mesh>
       ) : null}
 
-      {/* Articulated left & right arms extended slightly forward (+Z local) for handoff */}
-      {[-0.21, 0.21].map((armX, i) => (
-        <group key={i} position={[armX, 1.24, 0.04]} rotation={[-0.55, 0, 0]}>
-          <mesh position={[0, -0.18, 0.06]} castShadow>
-            <capsuleGeometry args={[0.052, 0.34, 4, 8]} />
+      {/* Articulated left & right arms (relaxed at sides when idle, raised during handoff) */}
+      {[-0.2, 0.2].map((armX, i) => (
+        <group
+          key={i}
+          ref={i === 0 ? leftArmRef : rightArmRef}
+          position={[armX, 1.3, 0.02]}
+          rotation={[role === "shipper" ? -0.58 : 0.06, 0, 0]}
+        >
+          <mesh castShadow>
+            <sphereGeometry args={[0.058, 8, 8]} />
             <meshStandardMaterial color={coatColor} roughness={0.8} />
           </mesh>
-          <mesh position={[0, -0.37, 0.16]}>
-            <sphereGeometry args={[0.048, 8, 8]} />
+          <mesh position={[0, -0.2, 0.04]} castShadow>
+            <cylinderGeometry args={[0.052, 0.046, 0.36, 8]} />
+            <meshStandardMaterial color={coatColor} roughness={0.8} />
+          </mesh>
+          <mesh position={[0, -0.4, 0.08]}>
+            <sphereGeometry args={[0.046, 8, 8]} />
             <meshStandardMaterial color="#b99379" roughness={0.75} />
           </mesh>
         </group>
       ))}
+
+      {/* Hand anchor for syncing carried parcel when walking */}
+      <object3D ref={handAnchorRef} position={[0, 0.98, 0.44]} />
 
       {/* Head */}
       <mesh position={[0, 1.56, 0]} castShadow>
@@ -230,7 +356,11 @@ const HERO_BAY_SPOT = HERO_TRACTOR_POS.clone()
   .addScaledVector(HERO_CURB, 1.55)
   .setY(0.02);
 const HERO_SHOWCASE_POS = HERO_TRACTOR_POS.clone()
-  .addScaledVector(HERO_FWD, -0.45)
+  .addScaledVector(HERO_FWD, -1.05)
+  .addScaledVector(HERO_CURB, 1.95)
+  .setY(0.02);
+const HERO_SHOWCASE_POS_COMPACT = HERO_TRACTOR_POS.clone()
+  .addScaledVector(HERO_FWD, 0.25)
   .addScaledVector(HERO_CURB, 1.95)
   .setY(0.02);
 
@@ -280,7 +410,7 @@ function AnimatedDriver({
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
 
-  useFrame(() => {
+  useFrame((state) => {
     const driver = driverRef.current;
     if (!driver) return;
 
@@ -402,8 +532,12 @@ function AnimatedDriver({
         armLift = -0.68;
       } else {
         // Steps slightly forward beside the truck & turns toward the website visitor holding the box
+        // On mobile & tablet (aspect < 1.35), stand further right beside the pilot seat gate
+        const aspect = state.size.width / Math.max(1, state.size.height);
+        const targetShowcasePos =
+          aspect < 1.35 ? HERO_SHOWCASE_POS_COMPACT : HERO_SHOWCASE_POS;
         const t = smoothstep(0.984, 0.997, p);
-        driverPosScratch.lerpVectors(HERO_BAY_SPOT, HERO_SHOWCASE_POS, t);
+        driverPosScratch.lerpVectors(HERO_BAY_SPOT, targetShowcasePos, t);
         walkSwing = Math.sin(t * Math.PI * 2) * 0.22 * (1 - t);
         rotY = lerpAngle(
           HERO_INTO_BAY_YAW,
@@ -450,34 +584,52 @@ function AnimatedDriver({
         </mesh>
       ) : null}
 
-      {/* Legs pivoted at hip height (y = 0.84) in indigo-slate work jeans + leather work boots */}
-      <group ref={leftLegRef} position={[-0.09, 0.84, 0]}>
-        <mesh position={[0, -0.35, 0]} castShadow>
-          <capsuleGeometry args={[0.068, 0.58, 4, 8]} />
+      {/* Pelvis / hip block connecting waist belt seamlessly into trouser legs */}
+      <mesh position={[0, 0.81, 0]} scale={[1.02, 1, 0.72]} castShadow>
+        <cylinderGeometry args={[0.15, 0.136, 0.16, 12]} />
+        <meshStandardMaterial color="#25313e" roughness={0.88} />
+      </mesh>
+
+      {/* Tapered trouser legs (thigh + shin + boot cuff) pivoted at hip height (y = 0.80) */}
+      <group ref={leftLegRef} position={[-0.082, 0.8, 0]}>
+        {/* Upper thigh */}
+        <mesh position={[0, -0.17, 0]} castShadow>
+          <cylinderGeometry args={[0.074, 0.062, 0.36, 10]} />
           <meshStandardMaterial color="#25313e" roughness={0.88} />
         </mesh>
+        {/* Lower shin / pant leg */}
+        <mesh position={[0, -0.5, 0]} castShadow>
+          <cylinderGeometry args={[0.061, 0.054, 0.34, 10]} />
+          <meshStandardMaterial color="#222d39" roughness={0.88} />
+        </mesh>
         {/* Work boot */}
-        <mesh position={[0, -0.71, 0.028]} castShadow>
-          <boxGeometry args={[0.115, 0.12, 0.22]} />
+        <mesh position={[0, -0.69, 0.028]} castShadow>
+          <boxGeometry args={[0.112, 0.11, 0.22]} />
           <meshStandardMaterial color="#2c1f16" roughness={0.82} />
         </mesh>
-        <mesh position={[0, -0.78, 0.03]}>
-          <boxGeometry args={[0.12, 0.035, 0.23]} />
+        <mesh position={[0, -0.755, 0.03]}>
+          <boxGeometry args={[0.118, 0.032, 0.23]} />
           <meshStandardMaterial color="#121211" roughness={0.9} />
         </mesh>
       </group>
-      <group ref={rightLegRef} position={[0.09, 0.84, 0]}>
-        <mesh position={[0, -0.35, 0]} castShadow>
-          <capsuleGeometry args={[0.068, 0.58, 4, 8]} />
+      <group ref={rightLegRef} position={[0.082, 0.8, 0]}>
+        {/* Upper thigh */}
+        <mesh position={[0, -0.17, 0]} castShadow>
+          <cylinderGeometry args={[0.074, 0.062, 0.36, 10]} />
           <meshStandardMaterial color="#25313e" roughness={0.88} />
         </mesh>
+        {/* Lower shin / pant leg */}
+        <mesh position={[0, -0.5, 0]} castShadow>
+          <cylinderGeometry args={[0.061, 0.054, 0.34, 10]} />
+          <meshStandardMaterial color="#222d39" roughness={0.88} />
+        </mesh>
         {/* Work boot */}
-        <mesh position={[0, -0.71, 0.028]} castShadow>
-          <boxGeometry args={[0.115, 0.12, 0.22]} />
+        <mesh position={[0, -0.69, 0.028]} castShadow>
+          <boxGeometry args={[0.112, 0.11, 0.22]} />
           <meshStandardMaterial color="#2c1f16" roughness={0.82} />
         </mesh>
-        <mesh position={[0, -0.78, 0.03]}>
-          <boxGeometry args={[0.12, 0.035, 0.23]} />
+        <mesh position={[0, -0.755, 0.03]}>
+          <boxGeometry args={[0.118, 0.032, 0.23]} />
           <meshStandardMaterial color="#121211" roughness={0.9} />
         </mesh>
       </group>
@@ -1275,6 +1427,7 @@ function createScrubTuftGeometry(): THREE.BufferGeometry {
 export function HighwayEnvironment({
   dampedProgressRef,
   driverHandsWorldPosRef,
+  receiverHandsWorldPosRef,
   isMobile = false,
 }: HighwayEnvironmentProps) {
   const laneDashRef = useRef<THREE.InstancedMesh>(null);
@@ -2147,6 +2300,8 @@ export function HighwayEnvironment({
         pantsColor="#232c38"
         showCap={false}
         contactShadowTex={textures.contactShadow}
+        dampedProgressRef={dampedProgressRef}
+        role="shipper"
       />
 
       {/* TRUCK STOP B (Destination Travel Plaza) */}
@@ -2174,6 +2329,9 @@ export function HighwayEnvironment({
         showCap={false}
         hairColor="#2b211a"
         contactShadowTex={textures.contactShadow}
+        dampedProgressRef={dampedProgressRef}
+        role="receiver"
+        handsWorldPosRef={receiverHandsWorldPosRef}
       />
 
       {/* Single animated truck driver exiting cab pilot seat at Stop A & Stop B */}
@@ -2191,7 +2349,7 @@ export function HighwayEnvironment({
           HERO_KEY_LIGHT_POS.z,
         ]}
         color="#fff1da"
-        intensity={isMobile ? 52 : 76}
+        intensity={isMobile ? 76 : 78}
         distance={32}
         decay={1.5}
       />

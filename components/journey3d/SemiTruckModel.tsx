@@ -7,6 +7,7 @@ import {
   CORRIDOR_CURVE,
   CORRIDOR_LENGTH,
   getBrakeIntensity,
+  getCabDoorOpenFactor,
   getCargoDoorOpenFactor,
   getTruckSplineProgress,
   smoothstep,
@@ -47,6 +48,7 @@ export function SemiTruckModel({
 }: SemiTruckModelProps) {
   const tractorRef = useRef<THREE.Group>(null);
   const trailerRef = useRef<THREE.Group>(null);
+  const cabDoorRef = useRef<THREE.Group>(null);
   const cargoDoorRef = useRef<THREE.Group>(null);
   const cargoAnchorRef = useRef<THREE.Object3D>(null);
   const wheelRefs = useRef<(THREE.Group | null)[]>([]);
@@ -213,6 +215,12 @@ export function SemiTruckModel({
         cargoDoorRef.current.rotation.z = -openFactor * (Math.PI * 0.48);
       }
 
+      // Animate passenger-side cab pilot door (hinged at front A-pillar, swings outward toward -X)
+      if (cabDoorRef.current) {
+        const cabDoorOpen = getCabDoorOpenFactor(p);
+        cabDoorRef.current.rotation.y = cabDoorOpen * (Math.PI * 0.42);
+      }
+
       // Rotate all 18 wheels proportionally to road distance
       const wheelAngle = (s * CORRIDOR_LENGTH) / WHEEL_RADIUS;
       for (const wheel of wheelRefs.current) {
@@ -340,11 +348,11 @@ export function SemiTruckModel({
           <primitive object={materials.cabPaint} attach="material" />
         </mesh>
 
-        <mesh position={[0.892, 1.38, -0.45]}>
+        <mesh position={[0.892, 1.14, -0.45]}>
           <boxGeometry args={[0.015, 0.04, 1.65]} />
           <primitive object={materials.accentGreen} attach="material" />
         </mesh>
-        <mesh position={[-0.892, 1.38, -0.45]}>
+        <mesh position={[-0.892, 1.14, -0.45]}>
           <boxGeometry args={[0.015, 0.04, 1.65]} />
           <primitive object={materials.accentGreen} attach="material" />
         </mesh>
@@ -354,10 +362,6 @@ export function SemiTruckModel({
           <primitive object={materials.darkGlass} attach="material" />
         </mesh>
         <mesh position={[0.885, 1.98, 0.3]}>
-          <boxGeometry args={[0.04, 0.5, 0.72]} />
-          <primitive object={materials.darkGlass} attach="material" />
-        </mesh>
-        <mesh position={[-0.885, 1.98, 0.3]}>
           <boxGeometry args={[0.04, 0.5, 0.72]} />
           <primitive object={materials.darkGlass} attach="material" />
         </mesh>
@@ -375,23 +379,41 @@ export function SemiTruckModel({
           </group>
         ))}
 
-        {/* Articulated cab doors (driver/passenger gates) + chrome handles */}
-        {[1, -1].map((sign) => (
-          <group key={`door-${sign}`}>
-            <mesh position={[sign * 0.884, 1.48, 0.28]}>
-              <boxGeometry args={[0.012, 1.15, 0.78]} />
-              <primitive object={materials.chassisMetal} attach="material" />
-            </mesh>
-            <mesh position={[sign * 0.892, 1.48, 0.28]}>
-              <boxGeometry args={[0.01, 1.11, 0.74]} />
-              <primitive object={materials.cabPaint} attach="material" />
-            </mesh>
-            <mesh position={[sign * 0.902, 1.38, 0.04]}>
-              <boxGeometry args={[0.02, 0.045, 0.14]} />
-              <primitive object={materials.chrome} attach="material" />
-            </mesh>
-          </group>
-        ))}
+        {/* Driver-side (+X) static cab door */}
+        <group>
+          <mesh position={[0.884, 1.48, 0.28]}>
+            <boxGeometry args={[0.012, 1.15, 0.78]} />
+            <primitive object={materials.chassisMetal} attach="material" />
+          </mesh>
+          <mesh position={[0.892, 1.48, 0.28]}>
+            <boxGeometry args={[0.01, 1.11, 0.74]} />
+            <primitive object={materials.cabPaint} attach="material" />
+          </mesh>
+          <mesh position={[0.902, 1.38, 0.04]}>
+            <boxGeometry args={[0.02, 0.045, 0.14]} />
+            <primitive object={materials.chrome} attach="material" />
+          </mesh>
+        </group>
+
+        {/* Passenger-side (-X) hinged cab pilot door (opens when driver exits, closes when driver sits) */}
+        <group ref={cabDoorRef} position={[-0.89, 1.48, 0.65]}>
+          <mesh position={[0.006, 0, -0.37]}>
+            <boxGeometry args={[0.016, 1.15, 0.78]} />
+            <primitive object={materials.chassisMetal} attach="material" />
+          </mesh>
+          <mesh position={[-0.002, 0, -0.37]}>
+            <boxGeometry args={[0.014, 1.11, 0.74]} />
+            <primitive object={materials.cabPaint} attach="material" />
+          </mesh>
+          <mesh position={[0.005, 0.5, -0.35]}>
+            <boxGeometry args={[0.036, 0.5, 0.72]} />
+            <primitive object={materials.darkGlass} attach="material" />
+          </mesh>
+          <mesh position={[-0.012, -0.1, -0.61]}>
+            <boxGeometry args={[0.02, 0.045, 0.14]} />
+            <primitive object={materials.chrome} attach="material" />
+          </mesh>
+        </group>
 
         {[0.82, -0.82].map((xPos, i) => (
           <mesh key={i} position={[xPos, 2.05, -1.42]} castShadow={!isMobile}>

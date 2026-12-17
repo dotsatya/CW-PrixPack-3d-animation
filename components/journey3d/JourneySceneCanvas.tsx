@@ -61,6 +61,7 @@ function SynchronizedJourneyRig({
   );
   const cargoBayWorldPosRef = useRef(new THREE.Vector3(-16.1, 0.72, -1.8));
   const driverHandsWorldPosRef = useRef(new THREE.Vector3(-16.9, 1.04, -0.55));
+  const receiverHandsWorldPosRef = useRef(new THREE.Vector3(32.22, 1.06, -0.15));
   const truckHeadingRef = useRef(Math.PI / 2);
 
   const desiredPos = useRef(new THREE.Vector3());
@@ -149,6 +150,7 @@ function SynchronizedJourneyRig({
       <HighwayEnvironment
         dampedProgressRef={dampedProgressRef}
         driverHandsWorldPosRef={driverHandsWorldPosRef}
+        receiverHandsWorldPosRef={receiverHandsWorldPosRef}
         isMobile={isMobile}
       />
       <SemiTruckModel
@@ -162,6 +164,7 @@ function SynchronizedJourneyRig({
         dampedProgressRef={dampedProgressRef}
         cargoBayWorldPosRef={cargoBayWorldPosRef}
         driverHandsWorldPosRef={driverHandsWorldPosRef}
+        receiverHandsWorldPosRef={receiverHandsWorldPosRef}
         truckHeadingRef={truckHeadingRef}
       />
     </>
@@ -185,8 +188,10 @@ export function JourneySceneCanvas({
       onWebGLError?.();
     };
     el.addEventListener("webglcontextlost", handleContextLost, true);
+    el.addEventListener("webglcontextcreationerror", handleContextLost, true);
     return () => {
       el.removeEventListener("webglcontextlost", handleContextLost, true);
+      el.removeEventListener("webglcontextcreationerror", handleContextLost, true);
     };
   }, [onWebGLError]);
 
@@ -197,6 +202,7 @@ export function JourneySceneCanvas({
           shadows={isMobile ? false : true}
           dpr={isMobile ? [1, 1.1] : [1, 1.15]}
           frameloop={isActive ? "always" : "never"}
+          onCreated={() => onReady?.()}
           camera={{
             position: [-26, 4.2, -1],
             fov: isMobile ? 54 : 42,

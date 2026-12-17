@@ -196,6 +196,30 @@ export function getCargoDoorOpenFactor(progress: number): number {
   return 0;
 }
 
+/** Returns passenger-side cab pilot door open ratio [0..1] synced with driver exit/entry. */
+export function getCabDoorOpenFactor(progress: number): number {
+  const p = THREE.MathUtils.clamp(progress, 0, 1);
+  // Stop A: opens 0.15..0.17 before driver exits, closes 0.345..0.36 after driver sits back in seat
+  if (p >= 0.15 && p <= 0.36) {
+    if (p < 0.17) return smoothstep(0.15, 0.17, p);
+    if (p > 0.345) return 1 - smoothstep(0.345, 0.36, p);
+    return 1;
+  }
+  // Stop B: opens 0.67..0.69 before driver exits, closes 0.87..0.888 after driver sits back in seat
+  if (p >= 0.67 && p <= 0.888) {
+    if (p < 0.69) return smoothstep(0.67, 0.69, p);
+    if (p > 0.87) return 1 - smoothstep(0.87, 0.888, p);
+    return 1;
+  }
+  // Final hero showcase: opens 0.935..0.95 as driver exits, closes gently 0.965..0.982
+  if (p >= 0.935 && p <= 0.982) {
+    if (p < 0.95) return smoothstep(0.935, 0.95, p);
+    if (p > 0.965) return 1 - smoothstep(0.965, 0.982, p);
+    return 1;
+  }
+  return 0;
+}
+
 export function getBrakeIntensity(progress: number): number {
   const p = THREE.MathUtils.clamp(progress, 0, 1);
   if (p >= 0.12 && p <= 0.355) return 0.95;
@@ -319,32 +343,32 @@ export function sampleTruckTrackingCamera(
   const heroT = smoothstep(0.86, 0.96, p);
 
   if (aspect < 0.85) {
-    // Portrait smartphone / portrait tablet: pull back and keep truck centered in upper frame
-    tempPosOffset.x *= 0.65;
-    tempPosOffset.y += 2.3;
-    tempPosOffset.z += 5.8;
+    // Portrait smartphone / portrait tablet: pull back for highway, then drop lower & zoom in on driver + box for hero
+    tempPosOffset.x *= THREE.MathUtils.lerp(0.65, 0.72, heroT);
+    tempPosOffset.y += THREE.MathUtils.lerp(2.3, -0.15, heroT);
+    tempPosOffset.z += THREE.MathUtils.lerp(5.8, 2.2, heroT);
     tempLookOffset.x = THREE.MathUtils.lerp(
       tempLookOffset.x * 0.45,
-      -0.85,
+      -0.35,
       heroT,
     );
-    tempLookOffset.z = THREE.MathUtils.lerp(tempLookOffset.z * 0.5, 0.4, heroT);
-    tempLookOffset.y -= 1.45 * heroT;
+    tempLookOffset.z = THREE.MathUtils.lerp(tempLookOffset.z * 0.5, 0.65, heroT);
+    tempLookOffset.y -= 0.75 * heroT;
   } else if (aspect < 1.35) {
-    // Tablet / compact landscape: moderate pull-back so truck + hero copy stay balanced
-    tempPosOffset.y += 1.0;
-    tempPosOffset.z += 2.8;
+    // Tablet / compact landscape: drop slightly lower & zoom in on driver + box during hero
+    tempPosOffset.y += THREE.MathUtils.lerp(1.0, -0.1, heroT);
+    tempPosOffset.z += THREE.MathUtils.lerp(2.8, 1.0, heroT);
     tempLookOffset.x = THREE.MathUtils.lerp(
       tempLookOffset.x * 0.72,
-      -2.4,
+      -1.85,
       heroT,
     );
     tempLookOffset.z = THREE.MathUtils.lerp(
       tempLookOffset.z * 0.72,
-      1.8,
+      1.6,
       heroT,
     );
-    tempLookOffset.y -= 0.55 * heroT;
+    tempLookOffset.y -= 0.3 * heroT;
   }
 
   outPos.copy(tractorPos).add(tempPosOffset);

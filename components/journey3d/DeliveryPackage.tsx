@@ -9,6 +9,7 @@ interface DeliveryPackageProps {
   dampedProgressRef: React.MutableRefObject<number>;
   cargoBayWorldPosRef: React.MutableRefObject<THREE.Vector3>;
   driverHandsWorldPosRef: React.MutableRefObject<THREE.Vector3>;
+  receiverHandsWorldPosRef?: React.MutableRefObject<THREE.Vector3>;
   truckHeadingRef: React.MutableRefObject<number>;
 }
 
@@ -41,6 +42,7 @@ export function DeliveryPackage({
   dampedProgressRef,
   cargoBayWorldPosRef,
   driverHandsWorldPosRef,
+  receiverHandsWorldPosRef,
   truckHeadingRef,
 }: DeliveryPackageProps) {
   const packageRef = useRef<THREE.Group>(null);
@@ -104,9 +106,13 @@ export function DeliveryPackage({
       tempPos.y += Math.sin(t * Math.PI) * 0.12;
       rotY = THREE.MathUtils.lerp(0.36, -0.08, t);
     } else {
-      // Delivered: Held cleanly by everyday customer at Truck Stop B
-      tempPos.copy(STOP_B_RECEIVER_HANDS);
-      rotY = -0.08;
+      // Delivered: Held cleanly by everyday customer as they walk away from Stop B
+      tempPos.copy(receiverHandsWorldPosRef?.current ?? STOP_B_RECEIVER_HANDS);
+      rotY = THREE.MathUtils.lerp(
+        -0.08,
+        Math.PI * 0.5,
+        smoothstep(0.89, 0.915, p)
+      );
     }
 
     pkg.position.copy(tempPos);

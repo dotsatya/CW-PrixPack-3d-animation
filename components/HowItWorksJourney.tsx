@@ -87,11 +87,23 @@ export function HowItWorksJourney() {
   const [statusOverride, setStatusOverride] = useState<boolean | null>(null);
   const isStatusExpanded = statusOverride ?? !isPhone;
 
-  // Detect mobile/phone viewport & prefers-reduced-motion cleanly on client
+  // Detect mobile/phone viewport, prefers-reduced-motion & WebGL capability on client
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 767px)");
     const phoneQuery = window.matchMedia("(max-width: 639px)");
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const webglCheckId = window.setTimeout(() => {
+      try {
+        const probe = document.createElement("canvas");
+        const gl = probe.getContext("webgl2") || probe.getContext("webgl");
+        if (!gl) {
+          setWebglFailed(true);
+        }
+      } catch {
+        setWebglFailed(true);
+      }
+    }, 0);
 
     const syncPreferences = () => {
       setIsMobile(mobileQuery.matches);
@@ -105,6 +117,7 @@ export function HowItWorksJourney() {
     motionQuery.addEventListener("change", syncPreferences);
 
     return () => {
+      window.clearTimeout(webglCheckId);
       mobileQuery.removeEventListener("change", syncPreferences);
       phoneQuery.removeEventListener("change", syncPreferences);
       motionQuery.removeEventListener("change", syncPreferences);
@@ -133,7 +146,7 @@ export function HowItWorksJourney() {
   // Safety timeout so loader always clears cleanly if WebGL readiness callback is delayed
   useEffect(() => {
     if (isSceneReady || reduceMotion || webglFailed) return;
-    const timer = window.setTimeout(() => setIsSceneReady(true), 4000);
+    const timer = window.setTimeout(() => setIsSceneReady(true), 2500);
     return () => window.clearTimeout(timer);
   }, [isSceneReady, reduceMotion, webglFailed]);
 
@@ -602,14 +615,14 @@ export function HowItWorksJourney() {
                 heroRevealed ? "pointer-events-auto" : "pointer-events-none",
               )}
             >
-              {/* Subtle obsidian gradient scrim behind left/bottom copy (keeps 3D truck luminous) */}
+              {/* Subtle obsidian gradient scrim behind left/bottom copy (keeps right-side driver & box luminous) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060807] via-[#060807]/88 via-48% to-transparent lg:bg-gradient-to-r lg:from-[#060807]/92 lg:via-[#060807]/68 lg:via-46% lg:to-transparent"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060807]/95 via-[#060807]/62 via-36% to-transparent sm:bg-gradient-to-r sm:from-[#060807]/95 sm:via-[#060807]/78 sm:via-52% sm:to-transparent lg:from-[#060807]/92 lg:via-[#060807]/68 lg:via-46%"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none hidden absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#060807] via-[#060807]/70 to-transparent lg:block"
+                className="pointer-events-none hidden absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#060807] via-[#060807]/70 to-transparent sm:block"
               />
 
               <div className="relative mx-auto flex max-h-full w-full max-w-[1440px] flex-col gap-4 overflow-y-auto pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-5 sm:px-8 sm:pb-7 lg:gap-7 lg:px-12 lg:py-8">

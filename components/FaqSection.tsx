@@ -105,10 +105,10 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
                 published here using client-approved details ahead of launch.
               </p>
 
-              {/* Seamless front-view illustration: driver seated behind windshield thinking with "?" */}
+              {/* Seamless realistic front-view illustration: driver seated behind windshield thinking with "?" */}
               <div className="mx-auto mt-6 w-full max-w-[460px] lg:mx-0">
                 <svg
-                  viewBox="0 0 460 260"
+                  viewBox="0 0 460 272"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
                   aria-hidden="true"
@@ -118,7 +118,7 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
                     <radialGradient
                       id="pp-faq-glow"
                       cx="50%"
-                      cy="48%"
+                      cy="46%"
                       r="50%"
                     >
                       <stop offset="0%" stopColor="#27d968" stopOpacity="0.14" />
@@ -126,11 +126,46 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
                       <stop offset="100%" stopColor="#080A09" stopOpacity="0" />
                     </radialGradient>
                     <linearGradient
+                      id="pp-faq-cab-body"
+                      x1="230"
+                      y1="56"
+                      x2="230"
+                      y2="245"
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stopColor="#222c26" />
+                      <stop offset="55%" stopColor="#171f1a" />
+                      <stop offset="100%" stopColor="#0e1411" />
+                    </linearGradient>
+                    <linearGradient
+                      id="pp-faq-glass"
+                      x1="120"
+                      y1="96"
+                      x2="340"
+                      y2="184"
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stopColor="#131c18" />
+                      <stop offset="45%" stopColor="#090e0c" />
+                      <stop offset="100%" stopColor="#0e1512" />
+                    </linearGradient>
+                    <linearGradient
+                      id="pp-faq-chrome"
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor="#aeb9b3" />
+                      <stop offset="50%" stopColor="#65706a" />
+                      <stop offset="100%" stopColor="#9aa59f" />
+                    </linearGradient>
+                    <linearGradient
                       id="pp-faq-bottom-fade"
                       x1="0"
-                      y1="190"
+                      y1="204"
                       x2="0"
-                      y2="260"
+                      y2="272"
                       gradientUnits="userSpaceOnUse"
                     >
                       <stop offset="0%" stopColor="#080A09" stopOpacity="0" />
@@ -139,156 +174,153 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
                   </defs>
 
                   {/* Soft ambient glow blending into page background */}
-                  <rect width="460" height="260" fill="url(#pp-faq-glow)" />
+                  <rect width="460" height="272" fill="url(#pp-faq-glow)" />
 
-                  {/* Front-view semi-truck cab roof + aero cap */}
+                  {/* Sculpted aero roof cap & sun visor (clean top, no colliding orange lights) */}
                   <path
-                    d="M 108 72 C 114 48 134 40 230 40 C 326 40 346 48 352 72 Z"
-                    fill="#1a221e"
-                    stroke="#2d3832"
-                    strokeWidth="1.5"
+                    d="M 116 86 C 122 58 148 50 230 50 C 312 50 338 58 344 86 Z"
+                    fill="#1b241f"
+                    stroke="#334039"
+                    strokeWidth="1.4"
                   />
-                  {/* Roof amber clearance lights */}
-                  {[196, 214, 230, 246, 264].map((mx) => (
-                    <rect
-                      key={mx}
-                      x={mx - 4}
-                      y="52"
-                      width="8"
-                      height="4"
-                      rx="1.5"
-                      fill="#f5a524"
-                    />
-                  ))}
-
-                  {/* Side mirrors (left & right) */}
-                  <g>
-                    <line x1="88" y1="98" x2="104" y2="98" stroke="#6c7871" strokeWidth="3" />
-                    <line x1="88" y1="142" x2="104" y2="142" stroke="#6c7871" strokeWidth="3" />
-                    <rect x="74" y="92" width="16" height="56" rx="4" fill="#18201c" stroke="#5c6862" strokeWidth="1.5" />
-
-                    <line x1="356" y1="98" x2="372" y2="98" stroke="#6c7871" strokeWidth="3" />
-                    <line x1="356" y1="142" x2="372" y2="142" stroke="#6c7871" strokeWidth="3" />
-                    <rect x="370" y="92" width="16" height="56" rx="4" fill="#18201c" stroke="#5c6862" strokeWidth="1.5" />
-                  </g>
-
-                  {/* Main cab body front face */}
-                  <rect
-                    x="102"
-                    y="70"
-                    width="256"
-                    height="152"
-                    rx="12"
-                    fill="#171f1b"
-                    stroke="#2f3b34"
-                    strokeWidth="1.6"
-                  />
-
-                  {/* Large front windshield glass */}
-                  <rect
-                    x="118"
-                    y="82"
-                    width="224"
-                    height="94"
-                    rx="8"
-                    fill="#0b100e"
-                    stroke="#3b4841"
-                    strokeWidth="1.6"
-                  />
-
-                  {/* Passenger seat (right side inside cab, dimmed) */}
-                  <rect x="266" y="106" width="44" height="58" rx="8" fill="#141b17" />
-
-                  {/* Driver seat (left side inside cab) */}
-                  <rect
-                    x="148"
-                    y="98"
-                    width="54"
-                    height="68"
-                    rx="10"
-                    fill="#1e2822"
-                    stroke="#2e3b34"
+                  <path
+                    d="M 106 86 L 354 86 L 348 94 L 112 94 Z"
+                    fill="#121915"
+                    stroke="#3d4b43"
                     strokeWidth="1.2"
                   />
-                  {/* Seat headrest */}
-                  <rect x="160" y="92" width="30" height="14" rx="5" fill="#232e28" />
 
-                  {/* Driver sitting in the driver seat, thinking */}
-                  <g transform="translate(175, 114)">
-                    {/* Shoulders / jacket + emerald hi-vis vest stripes */}
-                    <rect x="-22" y="20" width="44" height="36" rx="10" fill="#1c2520" />
-                    <rect x="-14" y="22" width="4.5" height="32" rx="1.5" fill="#4ade80" />
-                    <rect x="9.5" y="22" width="4.5" height="32" rx="1.5" fill="#4ade80" />
-                    {/* Left arm resting, right arm raised to chin in thinking pose */}
+                  {/* Dual-arm West Coast side mirrors */}
+                  <g>
+                    <path d="M 86 106 L 106 102 M 86 154 L 106 156" stroke="#6f7c75" strokeWidth="2.6" strokeLinecap="round" />
+                    <rect x="70" y="98" width="18" height="62" rx="5" fill="#171f1b" stroke="#5c6862" strokeWidth="1.4" />
+                    <rect x="73" y="102" width="12" height="54" rx="3" fill="#0b100e" />
+
+                    <path d="M 354 102 L 374 106 M 354 156 L 374 154" stroke="#6f7c75" strokeWidth="2.6" strokeLinecap="round" />
+                    <rect x="372" y="98" width="18" height="62" rx="5" fill="#171f1b" stroke="#5c6862" strokeWidth="1.4" />
+                    <rect x="375" y="102" width="12" height="54" rx="3" fill="#0b100e" />
+                  </g>
+
+                  {/* Main Class-8 cab front body */}
+                  <path
+                    d="M 104 92 L 356 92 L 362 232 C 362 238 357 242 350 242 L 110 242 C 103 242 98 238 98 232 Z"
+                    fill="url(#pp-faq-cab-body)"
+                    stroke="#334039"
+                    strokeWidth="1.5"
+                  />
+
+                  {/* Recessed windshield frame & tinted glass */}
+                  <rect
+                    x="116"
+                    y="98"
+                    width="228"
+                    height="92"
+                    rx="10"
+                    fill="url(#pp-faq-glass)"
+                    stroke="#435249"
+                    strokeWidth="1.6"
+                  />
+
+                  {/* Interior cab dashboard & subtle emerald instrument cluster glow */}
+                  <path
+                    d="M 122 174 L 338 174 L 338 186 L 122 186 Z"
+                    fill="#111714"
+                  />
+                  <rect x="156" y="172" width="38" height="4" rx="2" fill="#27d968" fillOpacity="0.45" />
+
+                  {/* Passenger seat (right side, subtly shaded) */}
+                  <rect x="266" y="122" width="44" height="54" rx="9" fill="#131a16" stroke="#222c26" strokeWidth="1" />
+                  <rect x="275" y="114" width="26" height="12" rx="5" fill="#161f1a" />
+
+                  {/* Driver seat (left side) */}
+                  <rect
+                    x="146"
+                    y="116"
+                    width="56"
+                    height="62"
+                    rx="11"
+                    fill="#1d2721"
+                    stroke="#313f37"
+                    strokeWidth="1.2"
+                  />
+                  <rect x="158" y="106" width="32" height="14" rx="6" fill="#222e27" stroke="#313f37" strokeWidth="1" />
+
+                  {/* Seated driver inside cab in thoughtful hand-on-chin pose */}
+                  <g transform="translate(174, 128)">
+                    {/* Shoulders & jacket */}
                     <path
-                      d="M 16 32 L 24 44 L 8 18"
+                      d="M -22 46 C -22 28 -14 20 0 20 C 14 20 22 28 22 46 Z"
+                      fill="#1a241f"
+                    />
+                    {/* Emerald vest accents */}
+                    <rect x="-12" y="23" width="3.5" height="23" rx="1.5" fill="#4ade80" fillOpacity="0.85" />
+                    <rect x="8.5" y="23" width="3.5" height="23" rx="1.5" fill="#4ade80" fillOpacity="0.85" />
+                    {/* Thoughtful bent arm resting toward chin */}
+                    <path
+                      d="M 13 33 L 20 42 L 6 19"
                       stroke="#2a3830"
-                      strokeWidth="7"
+                      strokeWidth="6.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    <circle cx="7" cy="16" r="4" fill="#b99379" />
-                    {/* Driver head & cap */}
-                    <circle cx="0" cy="4" r="12" fill="#b99379" />
-                    <path d="M -13 1 C -13 -9 13 -9 13 1 Z" fill="#121714" />
-                    <rect x="-14" y="-1" width="28" height="4.5" rx="2" fill="#1a221d" />
-                    <rect x="-3" y="-6" width="6" height="3" rx="1" fill="#27d968" />
+                    <circle cx="5.5" cy="17" r="3.6" fill="#c29b80" />
+                    {/* Neck & contoured head */}
+                    <rect x="-4" y="12" width="8" height="9" rx="3" fill="#a88268" />
+                    <circle cx="0" cy="5" r="11" fill="#c29b80" />
+                    {/* Driver cap with visor */}
+                    <path d="M -12 2 C -12 -8 12 -8 12 2 Z" fill="#111613" />
+                    <path d="M -13 1 C -6 4 6 4 13 1 L 12 4 C 5 6 -5 6 -12 4 Z" fill="#1c2520" />
+                    <rect x="-2.5" y="-4.5" width="5" height="2.4" rx="1" fill="#27d968" />
                   </g>
 
-                  {/* Steering wheel in front of seated driver */}
+                  {/* Realistic steering wheel rim & column */}
                   <ellipse
-                    cx="175"
-                    cy="158"
-                    rx="22"
-                    ry="11"
+                    cx="174"
+                    cy="168"
+                    rx="23"
+                    ry="10"
                     fill="none"
-                    stroke="#75827b"
-                    strokeWidth="3.5"
+                    stroke="#75837b"
+                    strokeWidth="3.2"
                   />
-                  <line x1="175" y1="158" x2="175" y2="174" stroke="#5d6862" strokeWidth="4" />
+                  <line x1="154" y1="168" x2="194" y2="168" stroke="#535f58" strokeWidth="2.4" />
+                  <line x1="174" y1="168" x2="174" y2="184" stroke="#47524c" strokeWidth="4" />
 
-                  {/* Center windshield mullion & wiper blades */}
-                  <line x1="230" y1="83" x2="230" y2="175" stroke="#222b26" strokeWidth="3.5" />
-                  <line x1="138" y1="174" x2="188" y2="152" stroke="#2c3731" strokeWidth="2.5" strokeLinecap="round" />
-                  <line x1="248" y1="174" x2="298" y2="152" stroke="#2c3731" strokeWidth="2.5" strokeLinecap="round" />
-                  {/* Subtle diagonal glass sheen */}
-                  <polygon
-                    points="126,84 162,84 126,136"
-                    fill="#ffffff"
-                    fillOpacity="0.03"
-                  />
-                  <polygon
-                    points="238,84 268,84 238,128"
-                    fill="#ffffff"
-                    fillOpacity="0.025"
-                  />
+                  {/* Center windshield pillar, wipers & curved glass reflections */}
+                  <line x1="230" y1="99" x2="230" y2="189" stroke="#1f2823" strokeWidth="4" />
+                  <line x1="136" y1="188" x2="190" y2="166" stroke="#2c3731" strokeWidth="2.4" strokeLinecap="round" />
+                  <line x1="246" y1="188" x2="300" y2="166" stroke="#2c3731" strokeWidth="2.4" strokeLinecap="round" />
+                  <polygon points="122,100 166,100 122,158" fill="#ffffff" fillOpacity="0.035" />
+                  <polygon points="236,100 272,100 236,148" fill="#ffffff" fillOpacity="0.025" />
 
-                  {/* Subtle green hood accent & front grille hint */}
-                  <rect x="118" y="184" width="224" height="3" rx="1.5" fill="#27d968" fillOpacity="0.8" />
-                  <rect x="176" y="196" width="108" height="32" rx="4" fill="#111714" stroke="#45524b" strokeWidth="1.4" />
-                  {[203, 211, 219].map((gy) => (
-                    <line key={gy} x1="184" y1={gy} x2="276" y2={gy} stroke="#5d6962" strokeWidth="2" />
+                  {/* Sculpted hood lines, chrome grille & recessed headlights */}
+                  <path d="M 156 192 L 172 242 M 304 192 L 288 242" stroke="#29342e" strokeWidth="1.5" />
+                  <rect x="176" y="200" width="108" height="36" rx="5" fill="#101512" stroke="url(#pp-faq-chrome)" strokeWidth="1.6" />
+                  {[207, 214, 221, 228].map((gy) => (
+                    <line key={gy} x1="184" y1={gy} x2="276" y2={gy} stroke="#6c7871" strokeWidth="1.8" />
                   ))}
-                  {/* Headlights */}
-                  <rect x="118" y="200" width="28" height="14" rx="3" fill="#fff4d6" />
-                  <rect x="314" y="200" width="28" height="14" rx="3" fill="#fff4d6" />
+                  {/* Headlight housings */}
+                  <rect x="114" y="204" width="34" height="16" rx="4" fill="#101512" stroke="#3c4942" strokeWidth="1.2" />
+                  <rect x="118" y="208" width="26" height="8" rx="2.5" fill="#fff4d6" />
+                  <rect x="312" y="204" width="34" height="16" rx="4" fill="#101512" stroke="#3c4942" strokeWidth="1.2" />
+                  <rect x="316" y="208" width="26" height="8" rx="2.5" fill="#fff4d6" />
 
                   {/* Soft bottom fade into page background */}
-                  <rect x="60" y="190" width="340" height="70" fill="url(#pp-faq-bottom-fade)" />
+                  <rect x="60" y="204" width="340" height="68" fill="url(#pp-faq-bottom-fade)" />
 
-                  {/* Thought bubble dots rising from driver's side to glowing "?" */}
-                  <circle cx="196" cy="70" r="3.2" fill="#15201a" stroke="#00E676" strokeOpacity="0.55" strokeWidth="1.2" />
-                  <circle cx="212" cy="54" r="5" fill="#15201a" stroke="#00E676" strokeOpacity="0.65" strokeWidth="1.2" />
-                  <g transform="translate(262, 32)">
+                  {/* Clean thought-bubble dots rising into clear space above roof to glowing "?" */}
+                  <circle cx="192" cy="74" r="3" fill="#15201a" stroke="#00E676" strokeOpacity="0.55" strokeWidth="1.2" />
+                  <circle cx="206" cy="56" r="4.8" fill="#15201a" stroke="#00E676" strokeOpacity="0.65" strokeWidth="1.2" />
+                  <g transform="translate(248, 28)">
                     <rect
                       x="-32"
-                      y="-24"
+                      y="-22"
                       width="64"
-                      height="46"
+                      height="44"
                       rx="18"
                       fill="#101814"
                       stroke="#00E676"
-                      strokeOpacity="0.75"
+                      strokeOpacity="0.78"
                       strokeWidth="1.8"
                     />
                     <text
@@ -296,7 +328,7 @@ export function FaqSection({ items = CLIENT_FAQ_ITEMS }: FaqSectionProps) {
                       y="9"
                       textAnchor="middle"
                       fill="#00E676"
-                      fontSize="28"
+                      fontSize="27"
                       fontWeight="700"
                       fontFamily="var(--font-bricolage), sans-serif"
                     >
