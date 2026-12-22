@@ -20,13 +20,13 @@ import {
   JOURNEY_STAGES,
   type JourneyStageId,
   getJourneyStageIndex,
-} from "@/components/journey3d/journeyStages";
+} from "@/components/home/journey3d/journeyStages";
 import highwayNightPhoto from "@/public/images/highway-night.jpg";
 import { cn } from "@/lib/utils";
 
 const LazyJourneySceneCanvas = dynamic(
   () =>
-    import("@/components/journey3d/JourneySceneCanvas").then(
+    import("@/components/home/journey3d/JourneySceneCanvas").then(
       (mod) => mod.JourneySceneCanvas,
     ),
   { ssr: false },
@@ -34,22 +34,22 @@ const LazyJourneySceneCanvas = dynamic(
 
 const HERO_PILLARS = [
   {
-    title: "Fast & Flexible",
+    title: "Fast & flexible",
     subtitle: "After-hours & rush dispatch",
     Icon: Zap,
   },
   {
-    title: "Truck-Stop Network",
+    title: "Truck-stop network",
     subtitle: "Drivers already on the move",
     Icon: Truck,
   },
   {
-    title: "Reliable & Secure",
+    title: "Reliable & secure",
     subtitle: "Direct verified handoffs",
     Icon: ShieldCheck,
   },
   {
-    title: "Built for Both Sides",
+    title: "Built for both sides",
     subtitle: "For shippers and drivers",
     Icon: Users,
   },
@@ -416,7 +416,7 @@ export function HowItWorksJourney() {
                   >
                     <div className="min-w-0">
                       <p className="text-[11px] font-medium tracking-wide text-muted-foreground">
-                        Delivery Flow
+                        Delivery flow
                       </p>
                       <p className="truncate font-display text-sm font-semibold text-signal sm:text-[15px]">
                         {currentStage.title}
@@ -554,8 +554,8 @@ export function HowItWorksJourney() {
                   )}
                 >
                   <p className="mb-2 font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.03em] text-foreground drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] sm:mb-4 sm:text-4xl lg:text-[2.65rem]">
-                    From Anytime{" "}
-                    <span className="text-signal-bright">To Any Place</span>
+                    From anytime{" "}
+                    <span className="text-signal-bright">to anyplace</span>
                   </p>
 
                   {/* Pure visual scroll-down animation with label above */}

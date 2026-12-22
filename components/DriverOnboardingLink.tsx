@@ -32,9 +32,9 @@ export function DriverOnboardingLink({
 
   const variantStyles = {
     primary:
-      "min-h-[48px] bg-signal px-6 text-sm font-semibold text-primary-foreground shadow-[0_12px_30px_-10px_rgba(34,197,94,0.6)] hover:bg-signal-bright sm:text-[0.9375rem]",
+      "min-h-[42px] bg-signal px-5 text-[0.8125rem] font-semibold text-primary-foreground shadow-[0_12px_30px_-10px_rgba(34,197,94,0.6)] hover:bg-signal-bright sm:min-h-[48px] sm:px-6 sm:text-[0.9375rem]",
     outline:
-      "min-h-[48px] border border-white/15 bg-white/[0.04] px-6 text-sm text-foreground hover:border-signal-bright/45 hover:bg-white/[0.08] sm:text-[0.9375rem]",
+      "min-h-[42px] border border-white/15 bg-white/[0.04] px-5 text-[0.8125rem] text-foreground hover:border-signal-bright/45 hover:bg-white/[0.08] sm:min-h-[48px] sm:px-6 sm:text-[0.9375rem]",
     nav: "min-h-[40px] border border-signal-bright/40 bg-signal/10 px-4 text-xs font-medium tracking-tight text-foreground hover:border-signal-bright/70 hover:bg-signal/20 sm:text-sm",
   }[variant];
 

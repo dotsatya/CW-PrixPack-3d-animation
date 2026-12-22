@@ -1,6 +1,7 @@
 "use client";
 
 export {
+  ArrowLeft,
   MapPin,
   Navigation,
   Package,

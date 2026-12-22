@@ -1,4 +1,4 @@
-import { LazyFaqAccordion } from "@/components/LazyFaqAccordion";
+import { LazyFaqAccordion } from "@/components/home/LazyFaqAccordion";
 import { Reveal } from "@/components/Reveal";
 
 export interface FaqItem {

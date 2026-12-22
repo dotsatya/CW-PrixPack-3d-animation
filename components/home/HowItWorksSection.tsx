@@ -1,6 +1,6 @@
 import { MapPin, Package, Route, Truck } from "@/components/Icons";
 import { Reveal } from "@/components/Reveal";
-import { HowItWorksGraphic } from "@/components/HowItWorksGraphic";
+import { HowItWorksGraphic } from "@/components/home/HowItWorksGraphic";
 
 const STEP_DELAYS = [0.04, 0.09, 0.135, 0.175] as const;
 

@@ -1,11 +1,11 @@
-import { FaqSection } from "@/components/FaqSection";
-import { Footer } from "@/components/Footer";
-import { HowItWorksJourney } from "@/components/HowItWorksJourney";
-import { HowItWorksSection } from "@/components/HowItWorksSection";
-import { Navbar } from "@/components/Navbar";
-import { WhatsComingSection } from "@/components/WhatsComingSection";
-import { WhyDriveSection } from "@/components/WhyDriveSection";
+import { FaqSection } from "@/components/home/FaqSection";
+import { HowItWorksJourney } from "@/components/home/HowItWorksJourney";
+import { HowItWorksSection } from "@/components/home/HowItWorksSection";
+import { WhatsComingSection } from "@/components/home/WhatsComingSection";
+import { WhyDriveSection } from "@/components/home/WhyDriveSection";
 import { SITE_METADATA, SITE_URL } from "@/lib/prixpack-config";
+import { DriverOnboardingLink } from "@/components/DriverOnboardingLink";
+import { Reveal } from "@/components/Reveal";
 
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",
@@ -75,15 +75,37 @@ export default function Home() {
           __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c"),
         }}
       />
-      <Navbar />
       <main id="main-content" className="flex-1">
         <HowItWorksJourney />
         <HowItWorksSection />
         <WhyDriveSection />
         <WhatsComingSection />
         <FaqSection />
+        {/* Stronger Closing CTA inspired by Design 1 */}
+        <div className="border-b border-border">
+          <div className="mx-auto max-w-[1440px] py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 sm:py-16 lg:px-12 lg:py-20">
+            <Reveal
+              y={12}
+              duration={0.44}
+              className="flex flex-col items-stretch justify-between gap-5 rounded-2xl border border-signal-bright/25 bg-[#0D1611] p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7 lg:p-10"
+            >
+              <div className="max-w-xl">
+                <h2 className="font-display text-[1.5rem] font-semibold leading-[1.18] tracking-[-0.025em] text-foreground sm:text-[1.875rem] lg:text-[2.25rem]">
+                  Be among the first to drive with PrixPack.
+                </h2>
+                <p className="mt-2 text-[0.9375rem] leading-[1.6] text-[#C5D0C9] sm:mt-2.5 sm:text-base">
+                  Join the driver list and stay informed as we prepare to
+                  launch.
+                </p>
+              </div>
+              <DriverOnboardingLink
+                variant="primary"
+                className="w-full shrink-0 sm:w-auto"
+              />
+            </Reveal>
+          </div>
+        </div>
       </main>
-      <Footer />
     </div>
   );
 }
