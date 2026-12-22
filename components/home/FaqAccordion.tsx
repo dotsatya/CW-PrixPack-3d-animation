@@ -6,7 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import type { FaqItem } from "@/components/FaqSection";
+import type { FaqItem } from "@/components/home/FaqSection";
 
 interface FaqAccordionProps {
   items: readonly FaqItem[];

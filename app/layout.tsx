@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
+import { Footer } from "@/components/home/Footer";
+import { Navbar } from "@/components/home/Navbar";
 import { SITE_METADATA, SITE_URL } from "@/lib/prixpack-config";
 import "./globals.css";
 
@@ -93,10 +95,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${bricolage.variable} ${publicSans.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-background text-foreground font-sans"
+      >
+        <Navbar />
         {children}
+        <Footer />
       </body>
     </html>
   );

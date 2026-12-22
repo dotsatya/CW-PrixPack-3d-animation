@@ -43,19 +43,19 @@ export interface DriverOnboardingDestination {
  * TODO (Client Confirmation — Driver Onboarding URL / Flow):
  * Replace `href` and set `isExternal: true` once the exact PrixTrip driver
  * onboarding URL (e.g. "https://prixtrip.com/drivers/join") is confirmed,
- * OR mount the finalized onboarding form directly at `/app/driver-list/page.tsx`.
+ * OR mount the finalized onboarding form directly at `/app/join-driver-list/page.tsx`.
  */
 export const DRIVER_ONBOARDING_DESTINATION: DriverOnboardingDestination = {
-  href: "#why-drive",
+  href: "/join-driver-list",
   isExternal: false,
   label: "Join the driver list",
   statusNote:
-    "Prelaunch placeholder — ready to connect to the finalized PrixTrip driver onboarding URL.",
+    "Prelaunch driver onboarding form — ready to connect to the PrixTrip database table.",
 };
 
 export const NAV_LINKS = [
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Why drive", href: "#why-drive" },
-  { label: "What's coming", href: "#whats-coming" },
-  { label: "FAQ", href: "#faq" },
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Why drive", href: "/#why-drive" },
+  { label: "What's coming", href: "/#whats-coming" },
+  { label: "FAQ", href: "/#faq" },
 ] as const;

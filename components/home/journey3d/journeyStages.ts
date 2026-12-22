@@ -11,7 +11,7 @@ export interface JourneyStageInfo {
 export const JOURNEY_STAGES: readonly JourneyStageInfo[] = [
   {
     id: 0,
-    title: "Job Accepted",
+    title: "Job accepted",
     description:
       "A driver already running this highway corridor accepts the urgent shipment.",
     scrollTarget: 0.03,
@@ -25,13 +25,13 @@ export const JOURNEY_STAGES: readonly JourneyStageInfo[] = [
   },
   {
     id: 2,
-    title: "Picked Up",
+    title: "Picked up",
     description: "Your shipment meets the driver at the first truck stop.",
     scrollTarget: 0.24,
   },
   {
     id: 3,
-    title: "In Transit",
+    title: "In transit",
     description: "Your package moves along an active highway route.",
     scrollTarget: 0.52,
   },

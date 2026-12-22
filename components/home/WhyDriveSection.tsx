@@ -1,7 +1,7 @@
 import { Navigation, Package, Timer, Users } from "@/components/Icons";
 import { DriverOnboardingLink } from "@/components/DriverOnboardingLink";
 import { Reveal } from "@/components/Reveal";
-import { WhyDriveGraphic } from "@/components/why-drive3d/WhyDriveGraphic";
+import { WhyDriveGraphic } from "@/components/home/why-drive3d/WhyDriveGraphic";
 
 const BENEFIT_DELAYS = [0.04, 0.09, 0.135, 0.175] as const;
 

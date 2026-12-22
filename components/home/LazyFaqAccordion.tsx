@@ -3,10 +3,10 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "pulsoicon-react";
-import type { FaqItem } from "@/components/FaqSection";
+import type { FaqItem } from "@/components/home/FaqSection";
 
 const DynamicFaqAccordion = dynamic(
-  () => import("@/components/FaqAccordion").then((m) => m.FaqAccordion),
+  () => import("@/components/home/FaqAccordion").then((m) => m.FaqAccordion),
   { ssr: false },
 );
 
